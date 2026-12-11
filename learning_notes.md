@@ -1,0 +1,580 @@
+# Python Backend Learning Notes
+
+My notes on learning Python backend development: the roadmap, the run tracker project, and the concepts I've learned so far.
+
+---
+
+## 0. Context (for a new chat)
+
+- **Goal:** become a backend developer with Python and FastAPI.
+- **Method:** build a real project, hit a problem, learn what solves it, keep building. **I write the code myself.** AI explains, quizzes me, reviews my code and points out problems, but doesn't write the project for me.
+- **Main project:** a **terminal run tracker** (runs + sneakers) with SQLite. Later it becomes a FastAPI app, then I'll add input by text message, then an AI agent.
+- **Side project:** a one-page personal site with FastAPI that shows my projects.
+- **Where I am now:** I built a working terminal menu with a dict of options. Next: a two-level menu, then SQLite.
+
+---
+
+## 1. The roadmap (4 stages)
+
+Rule for every stage: **if I can't explain a line of code, I don't write it.**
+
+| Stage | Build | What I learn | How I use AI |
+|---|---|---|---|
+| **1. Fundamentals** | Terminal tracker: add / list / quit, saved to a file | variables, types, if/else, loops, functions, lists, dicts, files, try/except | No pasted code. Only explanations, quizzes and reviews. |
+| **2. Talk to the internet** | Pull data from a real API (e.g. Strava for runs, deals for sneakers) and send alerts | HTTP, GET/POST, status codes (401, 403, 429), API keys, `.env`, `.gitignore`, rate limits, caching, nested JSON, basic Git | It can help with syntax, but **check everything against the docs**, because AI invents endpoints. |
+| **3. Work like a real developer** | Modules, tests, SQLite, a FastAPI app, deployment | pytest, Git branches, `.venv` + `requirements.txt`, splitting code into modules, reading tracebacks, debugging, basic SQL, Big O, deployment, auth | A design partner: "What are the options and trade-offs?" Read every change before accepting it. |
+| **4. AI agent** | "How was my training this week?" The agent calls my own functions. | LLM API, tool calling, the agent loop, validating output, limiting steps, token cost | Build it with the raw API before using frameworks. |
+
+**Habits:**
+- Write the steps in plain English on paper **before** coding.
+- **Predict** what code will do before running it.
+- Debug it yourself first: reproduce the bug, isolate it, test your guesses.
+- Daily practice: 20–30 minutes of easy logic problems (HackerRank, easy LeetCode).
+
+---
+
+## 2. Run tracker: design
+
+### Why a database (SQLite) and not CSV
+- CSV works for a single sheet, but **sneakers are their own table** and each run **points to** a sneaker.
+- SQLite is built into Python (`import sqlite3`) and stores everything in one file (`tracker.db`).
+- Questions like "miles per sneaker" become one SQL query.
+
+### Tables
+
+```
+sneakers                         runs
+┌────┬─────────────┬────────┐    ┌────┬────────────┬───────┬──────────────┬────────┬────────────┐
+│ id │ name        │ brand  │    │ id │ date       │ miles │ pace_seconds │ avg_hr │ sneaker_id │
+├────┼─────────────┼────────┤    ├────┼────────────┼───────┼──────────────┼────────┼────────────┤
+│ 1  │ Pegasus 41  │ Nike   │◄───│ 1  │ 2026-12-08 │ 5.2   │ 525          │ 152    │ 1          │
+│ 2  │ Clifton 9   │ Hoka   │◄─┐ │ 2  │ 2026-12-10 │ 3.1   │ 500          │ 158    │ 1          │
+└────┴─────────────┴────────┘  └─│ 3  │ 2026-12-11 │ 6.0   │ 540          │ 149    │ 2          │
+                                 └────┴────────────┴───────┴──────────────┴────────┴────────────┘
+```
+
+| Table | Columns | When |
+|---|---|---|
+| `sneakers` | id, name, brand, date_bought, retired | now |
+| `runs` | id, date, miles, pace_seconds, avg_hr, sneaker_id, notes | now |
+| `deals` | id, sneaker_name, store, price, url, date_found | stage 2 (API) |
+
+- Store pace **as seconds** (`8:45` → 525), so you can calculate averages.
+- Store dates as `YYYY-MM-DD`. Pressing Enter could default to today.
+- Adding a column later: `ALTER TABLE runs ADD COLUMN weather TEXT`
+
+### Menu design
+
+```
+=== Tracker ===            === Running ===
+1 - Running      ───►      1 - Add run
+2 - Sneakers               2 - List runs
+3 - Deals                  3 - Edit run
+0 - Exit                   4 - Delete run
+                           0 - Back
+```
+
+| Menu option | SQL | Same idea in FastAPI |
+|---|---|---|
+| Add | `INSERT` | `POST` |
+| List | `SELECT` | `GET` |
+| Edit | `UPDATE` | `PATCH` |
+| Delete | `DELETE` | `DELETE` |
+
+### File layout
+
+```
+run_tracker/
+  main.py        → starts the program (if __name__ == "__main__")
+  menu.py        → show_menu + terminal interface functions (input/print)
+  database.py    → connect, create tables
+  runs.py        → run logic (no input/print)
+  sneakers.py    → sneaker logic (no input/print)
+  tracker.db     → created automatically (add it to .gitignore)
+```
+
+### Build order
+1. `database.py`: `CREATE TABLE IF NOT EXISTS` for both tables, with a `FOREIGN KEY`
+2. Sneakers: add and list (first, because runs need a sneaker)
+3. Runs: add and list (pick the sneaker from a numbered list)
+4. Main menu + submenus
+5. Edit and delete for both
+6. Stats: miles per sneaker (`JOIN` + `GROUP BY`)
+
+### SQLite things to look up
+- `?` placeholders: **never build SQL with f-strings** (that allows SQL injection)
+- `conn.commit()`, `cursor.fetchall()`
+- `PRAGMA foreign_keys = ON`
+
+### Problems to expect (and what to look up)
+
+| Problem | Look up |
+|---|---|
+| Typing `abc` for miles crashes it | `float()`, `try` / `except ValueError` |
+| Typing `5.2` as heart rate is accepted | `int()`, checking a range (40–220) |
+| Pace `8:45` is text | `split(":")`, convert to seconds |
+| Dates in different formats | `datetime.date.today()`, `YYYY-MM-DD` |
+| Typing the sneaker name every time | show a numbered list to pick from |
+
+---
+
+## 3. Lessons from my first menu (bugs I fixed)
+
+My original code had these bugs:
+
+1. **The question came before the menu.** Fix: print the options first, then call `input()`.
+2. **The action logic was inside the `for` loop**, so choosing `1` ran the action 3 times. Fix: the `for` loop **only prints**, and the `if/elif/else` goes after it.
+3. **I couldn't quit:**
+   - `input()` always returns **text**, so `"0" == 0` is `False`. Compare with `"0"`.
+   - `break` only exits the **innermost** loop. It must be outside the `for` loop to exit the `while`.
+4. **`"Enter a valid number"` on its own line does nothing.** You need `print(...)`.
+5. **There was no "0 - Exit" in the menu.** Always show how to quit.
+
+Small improvements:
+- `input(...).strip()` so `" 2"` still works.
+- Name things for what they are: `options`, not `tables`.
+- Put 2 blank lines between functions (PEP 8).
+
+**The correct order inside a menu loop:**
+```
+while True:
+    1. print the title
+    2. for each option → print "key - label"   (only printing!)
+    3. print "0 - Exit"
+    4. choice = input(...).strip()
+    5. if choice == "0"        → break
+       elif choice in options  → run the function once
+       else                    → print an error
+```
+
+---
+
+## 4. Concept: tuple unpacking and functions as values
+
+### Unpacking
+```python
+options = {
+    "1": ("Add run", add_run),
+    "2": ("List runs", list_runs),
+}
+
+options["1"]          # ("Add run", add_run)  ← a tuple with 2 items
+options["1"][0]       # "Add run"
+options["1"][1]       # add_run (the function itself)
+
+label, action = options["1"]   # unpacking: names are matched BY POSITION
+# label  = "Add run"
+# action = add_run
+```
+
+More examples:
+```python
+x, y = (3, 7)
+name, miles, sneaker = ("Elvis", 5.2, "Pegasus 41")
+
+for key, (label, _) in options.items():   # _ = "I don't need this one"
+    print(f"{key} - {label}")
+```
+The number of names must match the number of items.
+
+### Functions are values
+```python
+add_run      # the function itself, NOT run (like holding a remote)
+add_run()    # the () RUNS it (like pressing the button)
+
+greeting = say_hi   # store the function in a variable
+greeting()          # run it
+```
+
+So these are the same:
+```python
+options[choice][1]()            # hard to read
+
+label, action = options[choice]  # easy to read
+action()
+```
+
+**Why use a dict of functions:** adding a menu option takes **one line**, and you avoid long `if/elif` chains.
+
+---
+
+## 5. Concept: `if __name__ == "__main__":`
+
+Every file has a built-in variable `__name__`:
+
+| How the file is used | `__name__` |
+|---|---|
+| Run directly: `python menu.py` | `"__main__"` |
+| Imported: `import menu` | `"menu"` |
+
+```python
+if __name__ == "__main__":
+    main_menu()
+```
+This means: **"run this only if this file was started directly, not when it's imported."**
+
+**Why:** `import helpers` **runs the whole file**. Without the check, code at the bottom of `helpers.py` would run every time another file imports it.
+
+**Rules:**
+- The **file you start** (`main.py`): put the starting call inside the check.
+- Files that **only define functions**: no check needed.
+- Optional: add it to a helper file to test that file alone (`python sneakers.py`).
+- The real goal: **nothing should run just because a file was imported.**
+
+Try it: `print(__name__)` in a file, run it, then import it from another file.
+
+---
+
+## 6. Concept: the two-level menu
+
+Some options run **actions**; others run a function that **opens another menu**.
+
+### Write the menu loop once and reuse it
+```python
+def show_menu(title, options):
+    while True:
+        print(f"\n=== {title} ===")
+        for key, (label, _) in options.items():
+            print(f"{key} - {label}")
+        print("0 - Back")
+
+        choice = input("Select: ").strip()
+
+        if choice == "0":
+            break
+        elif choice in options:
+            label, action = options[choice]
+            action()
+        else:
+            print("Enter a valid number")
+```
+
+### Build the menus with it
+```python
+def add_run():
+    print("Adding a run...")
+
+def delete_run():
+    print("Deleting a run...")
+
+def add_sneaker():
+    print("Adding a sneaker...")
+
+
+def running_menu():
+    show_menu("Running", {
+        "1": ("Add run", add_run),
+        "2": ("Delete run", delete_run),
+    })
+
+
+def sneakers_menu():
+    show_menu("Sneakers", {
+        "1": ("Add sneaker", add_sneaker),
+    })
+
+
+def main_menu():
+    show_menu("Main Menu", {
+        "1": ("Running", running_menu),     # ← opens a submenu
+        "2": ("Sneakers", sneakers_menu),
+    })
+
+
+if __name__ == "__main__":
+    main_menu()
+```
+
+### How "Back" works
+When a function is called, Python **remembers where you were**, and when the function ends, it **goes back there**.
+
+```
+main_menu()
+ └─ show_menu("Main Menu")          ← loop running
+      choose 1 → running_menu()
+           └─ show_menu("Running")  ← new loop (main loop is paused)
+                choose 0 → break → this menu ends
+      back in the Main Menu loop    ← continues where it paused
+      choose 0 → break → program ends
+```
+`break` ends the current menu, and Python returns to the menu that opened it.
+
+**Exercise:** in the main menu, `0` should say "Exit", not "Back". Hint: add a third parameter to `show_menu` with a default value of `"Back"`.
+
+**Why this design is good:** the loop is written once, a new option is one line, and a new table is one submenu function plus one line in the main menu.
+
+---
+
+## 7. Concept: separating logic from input and print
+
+**The most important habit right now.** It makes testing, the phone version, and the website version possible.
+
+- **Logic functions do the work.** Values come in as **parameters**, results go out with **`return`**, and problems are reported with **`raise`**. **No `input()` or `print()`.**
+- **Interface functions talk to the user.** They **ask**, call the logic, and **show** the result or the error.
+
+### Before (mixed)
+```python
+def add_run():
+    miles = float(input("Miles: "))
+    pace = input("Pace (mm:ss): ")
+    minutes, seconds = pace.split(":")
+    pace_seconds = int(minutes) * 60 + int(seconds)
+    runs.append({"miles": miles, "pace_seconds": pace_seconds})
+    print(f"✅ Saved {miles} miles")
+```
+Problems: a phone can't reach `input()`, you can't test it without typing, and nothing else can reuse the pace conversion.
+
+### After: logic layer
+```python
+runs = []
+
+def pace_to_seconds(pace):
+    """'8:45' → 525"""
+    minutes, seconds = pace.split(":")
+    return int(minutes) * 60 + int(seconds)
+
+
+def save_run(miles, pace):
+    if miles <= 0:
+        raise ValueError("Miles must be more than 0")
+    run = {"miles": miles, "pace_seconds": pace_to_seconds(pace)}
+    runs.append(run)
+    return run
+
+
+def total_miles():
+    return sum(run["miles"] for run in runs)
+```
+
+### After: terminal interface
+```python
+def add_run_terminal():
+    miles_text = input("Miles: ").strip()
+    pace = input("Pace (mm:ss): ").strip()
+
+    try:
+        run = save_run(float(miles_text), pace)
+        print(f"✅ Saved {run['miles']} miles. Total: {total_miles()} miles")
+    except ValueError as error:
+        print(f"❌ {error}")
+```
+(`float("abc")` also raises `ValueError`, so one `except` catches both.)
+
+### Later: phone interface, same logic
+```python
+@app.post("/telegram")
+def add_run_phone(message: str):        # "run 5.2 8:45"
+    try:
+        _, miles_text, pace = message.split()
+        run = save_run(float(miles_text), pace)
+        return reply(f"✅ Saved {run['miles']} mi. Total: {total_miles()} mi")
+    except ValueError as error:
+        return reply(f"❌ {error}")
+```
+(`reply` stands for whatever the messaging service needs; it's not a real function yet.)
+
+```
+   TERMINAL                    PHONE
+   add_run_terminal()          add_run_phone()       ← interfaces
+          └──────────┐    ┌──────────┘
+                     ▼    ▼
+               save_run(5.2, "8:45")                 ← logic
+                     ▼
+                  database
+```
+
+### Bonus: logic is easy to test
+```python
+import pytest
+
+def test_pace_to_seconds():
+    assert pace_to_seconds("8:45") == 525
+
+def test_save_run_rejects_zero_miles():
+    with pytest.raises(ValueError):
+        save_run(0, "8:45")
+```
+
+| Logic functions | Interface functions |
+|---|---|
+| Values from **parameters** | Values from **`input()`** or a message |
+| Results with **`return`** | Results with **`print()`** or a reply |
+| Problems with **`raise`** | Catch with **`try/except`** and show a message |
+| Don't know who's using them | Know exactly who they're talking to |
+
+**Quick check:** search the logic files for `input(` or `print(`. If you find either one, that code belongs in the interface.
+
+**Exercise:** rewrite `add_something` as one logic function plus one terminal function.
+
+---
+
+## 8. Future feature: tables created from the menu (dynamic schema)
+
+Goal: a "+ Add new table" option where I type a table name (e.g. `travel`) and its columns (`date`, `days`, `destination`, `flight price`). The table then appears in the menu automatically, and Add/List/Edit/Delete work for it.
+
+### The 3 building blocks
+1. **Create the table from input:** build a `CREATE TABLE travel (id INTEGER PRIMARY KEY, date TEXT, days INTEGER, destination TEXT, flight_price REAL)` statement.
+2. **List the tables that exist:** `SELECT name FROM sqlite_master WHERE type = 'table';` The main menu is built from this.
+3. **Get a table's columns:** `PRAGMA table_info(travel);` One generic Add function loops over the columns and asks for each value. The same goes for List, Edit and Delete.
+
+### ⚠️ Security
+- `?` placeholders work **only for values, not for table or column names.**
+- Raw input in a name allows **SQL injection** (e.g. `x; DROP TABLE runs; --`).
+- **Validate every name:** letters, numbers and `_` only, starting with a letter. Use the `re` module with `^[A-Za-z][A-Za-z0-9_]*$`.
+- Turn spaces into `_`: `flight price` → `flight_price`.
+
+### Trade-offs
+
+| | Fixed tables (runs, sneakers) | Dynamic tables (travel…) |
+|---|---|---|
+| Add a table | Write code | Type it in the menu |
+| Special rules (pace, HR range) | ✅ | ❌ only text/number checks |
+| Links between tables | ✅ | ❌ hard |
+
+**Plan:** keep runs and sneakers **fixed**, and use dynamic tables for simple things. Build this **after** the fixed version works.
+Later: add columns to an existing table with `ALTER TABLE ... ADD COLUMN`, validating the name the same way.
+
+---
+
+## 9. Future feature: adding runs by text message
+
+```
+📱 "run 5.2 8:45 152 pegasus"
+      ▼
+Messaging service (Telegram / Twilio)
+      ▼  webhook = it calls a route on my server
+FastAPI  @app.post("/telegram")  → parse → save to SQLite
+      ▼
+📱 "✅ Run saved: 5.2 mi @ 8:45, Pegasus 41 (total: 187 mi)"
+```
+
+| Option | Cost | Setup | Notes |
+|---|---|---|---|
+| **Telegram bot** | Free | Easiest | **Start here** |
+| Real SMS (Twilio) | Paid | Medium | US carriers require a registration process for business texting |
+| WhatsApp | Mostly free at small scale | Harder | Needs a Meta business setup |
+| Discord bot | Free | Easy | |
+
+**Message format:**
+- Simple: one line, `run 5.2 8:45 152 pegasus`, and use `.split()`.
+- Later: a conversation (bot asks "Miles?", "Pace?"…). This needs the server to remember where you are ("state").
+- Other commands: `runs`, `miles pegasus`, `help`.
+
+**What it needs:**
+1. **Logic separated from input/print** (section 7). This is the key.
+2. **A server that's always on** (deploy to Render, Railway, Fly.io…). For testing locally, **ngrok** gives a temporary public URL.
+3. **Security:** only accept messages from **my own** chat ID or number. With Twilio, verify the request signature.
+4. **Friendly error replies** instead of crashes.
+
+---
+
+## 10. FastAPI basics (from the notes example)
+
+### The 3 rules: where an argument comes from
+1. **The name is in the path** (`/notes/{note_id}`) → **URL path**
+2. **A simple type** (`str`, `int`) not in the path → **query string** (`?search=abc`)
+3. **A Pydantic model** (`data: NoteCreate`) → **JSON body**
+
+### Route pattern
+```python
+@app.get("/notes/{note_id}", response_model=Note)
+def get_note(note_id: int):
+    if note_id not in notes:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return notes[note_id]
+```
+
+| Method | Meaning | Status |
+|---|---|---|
+| `get` | read | 200 |
+| `post` | create | 201 |
+| `patch` | change part of an item | 200 |
+| `delete` | remove | 204 (nothing returned) |
+
+- Use **separate models** for create (`NoteCreate`), update (`NoteUpdate`, every field optional) and output (`Note`, with `id`).
+- `data.model_dump(exclude_unset=True)` gives only the fields the client sent, and `model_copy(update=...)` applies them.
+- Run with `uvicorn file_name:app --reload` and test at `http://127.0.0.1:8000/docs`.
+
+---
+
+## 11. Personal site notes
+
+### One-page site
+- Only **one route, `/`**. Sections are linked with `#about`, `#projects` and `#contact`, which the **browser** handles (FastAPI never sees them).
+```python
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+app = FastAPI()
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+@app.get("/")
+def home():
+    return FileResponse("static/index.html")
+```
+- External links and demos open in a new tab with plain HTML: `<a href="..." target="_blank" rel="noopener">`
+
+### Projects from GitHub
+- One route, `/api/projects`, calls the GitHub API with `httpx`, **caches for about 10 minutes** (the limit without a token is 60 requests per hour), and returns only the needed fields.
+- **Adding a project needs no code:** on the GitHub repo, add the topic `portfolio`, and put the demo URL in the "Website" field.
+- Projects not on GitHub go in a small `projects.json`.
+
+### Blog
+- Each post needs **its own URL** (`/blog/my-post`).
+- **Option A (recommended): Markdown files.** Add a `.md` file and push. No database or login.
+- **Option B: database + admin page.** Needs CRUD, login and security. A good learning project for later.
+
+### Backend checklist for the site
+Must have: serve the page, `/api/projects`, settings in `.env`, deployment.
+Optional: contact form (`POST /api/contact`), tests with a fake GitHub response, a fallback when GitHub is down.
+
+---
+
+## 12. Other backend project ideas (in order)
+
+1. **Notes / to-do API with SQLite:** CRUD, `Depends`, tests
+2. **URL shortener:** unique codes, redirects, click counts
+3. **Blog API with login:** JWT, password hashing, permissions, table relationships
+4. **Expense tracker:** filtering, pagination, reports (`GROUP BY`, `SUM`)
+5. **Something from my own work** (e.g. an engineering parts/specs search API): real domain data
+6. **Price or website monitor:** background jobs, caching, Docker, PostgreSQL
+
+---
+
+## 13. Excel from Python (reference)
+
+- Library: `openpyxl` (`pip install openpyxl`). It edits `.xlsx` files without opening Excel.
+```python
+from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.table import Table, TableStyleInfo
+
+wb = Workbook()
+ws = wb.active
+ws.title = "Prices"
+ws.append(["Item", "Price", "Store"])
+ws.append(["Milk", 3.49, "Walmart"])
+
+table = Table(displayName="PriceTable", ref="A1:C2")
+table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium9", showRowStripes=True)
+ws.add_table(table)
+wb.save("prices.xlsx")
+```
+- Edit cells with `ws["B2"] = 3.79`. Change structure with `ws.insert_cols(2)`, `ws.delete_cols(3)` and `ws.delete_rows(5)`.
+- **The catch with Excel tables:** when renaming a header, also update `table.tableColumns[i].name`. When adding or removing rows or columns, update `table.ref`. The easy way is to change the data first and create the table again at the end.
+- Close the file in Excel before saving from Python.
+- `xlwings` controls an Excel window that's open. `pandas` handles large data (`read_excel`, `to_excel`).
+
+---
+
+## 14. Next steps (checklist)
+
+- [ ] Add `.strip()` to the menu input
+- [ ] Use `label, action = options[choice]` instead of `options[choice][1]()`
+- [ ] Rename `tables` → `options`, and `"PROCESSING......"` → a title
+- [ ] Build the two-level menu with one reusable `show_menu(title, options)`
+- [ ] Make the main menu say "Exit" (third parameter with a default)
+- [ ] Rewrite one action as **logic function + terminal function**
+- [ ] Create the `run_tracker/` folder with the file layout from section 2
+- [ ] Write the `CREATE TABLE` statements for `sneakers` and `runs`, and get them reviewed
+- [ ] Sneakers: add + list → Runs: add + list → edit/delete → stats

@@ -34,7 +34,8 @@ def sneakers_menu():
     run_menu("Sneaker", {
         "1": ("Add Sneaker", sneakers.add_sneaker),
         "2": ("Edit Sneaker", sneakers.edit_sneaker),
-        "3": ("Delete Sneaker", sneakers.delete_sneaker)
+        "3": ("Delete Sneaker", sneakers.delete_sneaker),
+        "4": ("View Sneakers", sneakers.view_sneaker)
     })
 
 def investing_menu():

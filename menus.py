@@ -1,5 +1,6 @@
 import running
-
+import sneakers
+import investing
 
 
 # menus.py
@@ -30,10 +31,18 @@ def running_menu():
 
 
 def sneakers_menu():
-    print("comming soon")
+    run_menu("Sneaker", {
+        "1": ("Add Sneaker", sneakers.add_sneaker),
+        "2": ("Edit Sneaker", sneakers.edit_sneaker),
+        "3": ("Delete Sneaker", sneakers.delete_sneaker)
+    })
 
 def investing_menu():
-    print("Comming soon")
+    run_menu("Invest", {
+        "1": ("Add Stock", investing.add_stock),
+        "2": ("Delete Stock", investing.delete_stock)
+    })
+    
 
 def main_menu():
     run_menu("Tables", {

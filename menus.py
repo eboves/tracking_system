@@ -27,6 +27,7 @@ def running_menu():
         "1": ("Add new entry", running.add_run),
         "2": ("Edit entry", running.edit_run),
         "3": ("Delete entry", running.delete_run),
+        "4": ("View Runs", running.view_runs)
     })
 
 
@@ -41,7 +42,8 @@ def sneakers_menu():
 def investing_menu():
     run_menu("Invest", {
         "1": ("Add Stock", investing.add_stock),
-        "2": ("Delete Stock", investing.delete_stock)
+        "2": ("Delete Stock", investing.delete_stock),
+        "3": ("View Portfolio", investing.view_portfolio)
     })
     
 

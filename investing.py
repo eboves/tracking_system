@@ -3,3 +3,6 @@ def add_stock():
 
 def delete_stock():
     print("Delete Stock...")
+
+def view_portfolio():
+    print("View Stocks...")

@@ -6,3 +6,6 @@ def edit_run():
 
 def delete_run():
     print("Deleting a run...")
+
+def view_runs():
+    print("View RUNS...")

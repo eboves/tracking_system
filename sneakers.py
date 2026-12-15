@@ -1,7 +1,7 @@
 from db import connect
 
 
-
+# ADD NEW SNEAKER TO DATABASE
 def add_sneaker():
     brand = input("Insert sneaker brand: ").strip()
     model = input("Insert sneaker model: ").strip()
@@ -13,9 +13,22 @@ def add_sneaker():
         """, (brand, model))
     print("Adding sneaker...")
 
+# EDIT SNEAKERS
 def edit_sneaker():
-    print("Editing sneaker...")
+    view_sneaker()
+    sneaker_id = input("Enter sneaker's id: ").strip()
+    brand = input("New brand: ").strip()
+    model = input("New model: ").strip()
+    
+    with connect() as conn:
+        cur = conn.execute("UPDATE Sneakers SET brand = ?, model = ? WHERE id = ?", (brand, model, sneaker_id))
 
+    if cur.rowcount == 0:
+        print("No sneaker with that ID.")
+    else:
+        print("Sneaker edited")
+
+# DELETE SNEAKER BASED ON ID
 def delete_sneaker():
     view_sneaker()
     sneaker_id = input("Enter sneaker id to be deleted: ").strip()
@@ -27,6 +40,7 @@ def delete_sneaker():
     else:
         print("Sneaker Deleted.")
 
+# DISPLAY ALL SNEAKERS
 def view_sneaker():
     with connect() as conn:
         cur = conn.execute("""

@@ -30,17 +30,18 @@ def add_run():
         
         """, (run_date, run_type, distance, time_running, ave_hr, running_zone, sneaker_id))
     
-    print("Adding a run...")
-
 def edit_run():
     print("Edtting a run...")
 
+
 def delete_run():
-    print("Deleting a run...")
-
+    view_runs()
+    id = input("Enter Runs ID: ")
+    with connect() as conn:
+        conn.execute("""
+            DELETE FROM Runs WHERE id = ?""", (id,))
+        
 def view_runs():
-
-
     with connect() as conn:
         cur = conn.execute("""
             SELECT id, date, run_type, distance, time, avg_hr, zone, sneaker_id FROM Runs

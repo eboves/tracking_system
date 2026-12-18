@@ -11,17 +11,24 @@ def get_sneaker_name_from_id(id):
     for id in sneaker:
         return id[0]
 
+def ask_number(question, convert=int):
+    while True:
+        try:
+            num = convert(input(question).strip())
+            return num
+        except ValueError:
+            print("Enter a valid number.")
 
 def add_run():
     print("Sneakers ID-SNEAKER BRAND-SNEAKER MODEL")
     view_sneaker()
     run_date = str(date.today())
     run_type = input("Enter type of Run (Long): ").strip()
-    distance = float(input("Enter distance ").strip())
-    time_running = int(input("Enter time ran in minutes: ").strip())
-    ave_hr = int(input("Enter average heart rate: ").strip())
-    running_zone = int(input("Enter running zone: ").strip())
-    sneaker_id = int(input("Enter sneaker id: ").strip())
+    distance = ask_number("Enter distance: ", float)
+    time_running = ask_number("Enter time ran in minutes: ")
+    ave_hr = ask_number("Enter average heart rate: ")
+    running_zone = ask_number("Enter running zone: ")
+    sneaker_id = ask_number("Enter sneaker id: ")
 
     with connect() as conn:
         cur = conn.execute("""INSERT INTO Runs 

@@ -578,3 +578,160 @@ wb.save("prices.xlsx")
 - [ ] Create the `run_tracker/` folder with the file layout from section 2
 - [ ] Write the `CREATE TABLE` statements for `sneakers` and `runs`, and get them reviewed
 - [ ] Sneakers: add + list → Runs: add + list → edit/delete → stats
+
+
+
+
+---
+
+# PART 2: Career plan (added Dec 17, 2026)
+
+## 15. Where I am and where I'm going
+
+| | |
+|---|---|
+| **Background** | Mechanical drafter, marine industry. B.S. in Mechanical Engineering Technology (a real bachelor's degree; fine for developer roles) |
+| **Goal** | Get hired in tech by ~May 2027. Fintech / finance-flavored backend work preferred. Long term: AI engineer |
+| **Location** | Fort Lauderdale area or remote |
+| **Study time** | 12 hours a week (about 20 weeks of study, Dec 21, 2026 to May 2027) |
+| **Staying at current job** | Yes, until I get a new job |
+| **Existing asset** | A material calculator script (reads a BOM in CSV, computes square feet of material). **AI wrote the code and I guided it.** 5 coworkers use it |
+
+### Honest odds
+- **Interviews by May:** realistic if I stay consistent and start applying in March.
+- **Offer by May:** possible but a stretch. A more likely window is summer to fall 2027.
+- What lowers my odds: inconsistency, reading more than building, and not being able to explain my own code.
+
+### Rules to protect myself
+- **Own the BOM script.** Explain every line, then (optionally) rebuild a small version myself. Say honestly that it began with AI help. I must be able to change it live in an interview.
+- **Company data stays private.** Ask permission before publishing anything from work. Use invented sample BOMs. No real part numbers, customers or vessel names.
+- **Telegram bot:** only respond to MY Telegram user id (allowlist). Token goes in `.env`, never in Git.
+- **No brokerage logins** in any project. Manual entry plus public price data only.
+- **No investment advice** in any output. Tracking and reporting only.
+
+### Jobs this can lead to (check real postings to confirm)
+| Group | Examples |
+|---|---|
+| Domain + code (best odds) | Engineering/CAD automation developer, manufacturing or ERP systems analyst, technical/application engineer at an engineering-software company |
+| Fintech / finance-adjacent | Junior backend developer at a fintech, financial data analyst/engineer, internal tools developer at a wealth manager or investment firm |
+| General | Junior backend (Python/FastAPI), junior software engineer at a small company |
+| Later | AI engineer (usually reached through backend first). Quant roles usually need advanced math, not a May target |
+
+Pitch: *"Mechanical drafter who builds automation tools, now building fintech software."*
+
+---
+
+## 16. Calendar (weeks run Monday to Sunday)
+
+Rule: **if I fall behind, cut scope, not dates.** Never move the Mar 29 start of applications.
+
+| Phase | Weeks | Dates | Work | Checkpoint (yes/no) |
+|---|---|---|---|---|
+| 1. Tracker foundations | W1-W4 | Dec 21 - Jan 17 | Running + Sneakers CRUD working. Pattern Lab exercises 1-6. Read the BOM script line by line. | Can I explain the BOM script? Lab 1-6 green? |
+| 2. Layers + tests | W5-W8 | Jan 18 - Feb 14 | Split the tracker into layers (menus -> services -> repository -> db). pytest on services. Lab 7-9. Cosmic Python ch.3-5. | Tracker has tests and layers? |
+| 3. Telegram + deploy | W9-W12 | Feb 15 - Mar 14 | Telegram bot (start with polling) calling the SAME services. Allowlist. README + demo. Deploy on a small host. | **Tracker project DONE** with a README? |
+| 4. Finance project starts | W13-W17 | Mar 15 - Apr 18 | Ledger practice exercises, then MVP ledger (section 17). Resume, LinkedIn. **Start applying Mar 29** (5-10/week). SQL practice. Message people in the marine and fintech worlds. | 30+ applications sent? |
+| 5. Finish + agent + interviews | W18-W23 | Apr 19 - May 30 | Finish the finance MVP. AI agent with tools over my own functions. Mock interviews, interviews. | Interviews happening? |
+
+Weekly shape (12 hours): about 8 hours coding, 2 hours reading, 1 hour review/notes, 1 hour practice (SQL/logic). Holiday weeks (Dec 21 - Jan 3) may be lighter. That's fine, just don't go to zero.
+
+### The tracker project (finish this FIRST)
+Order: Sneakers CRUD -> Runs CRUD -> miles per sneaker (JOIN + GROUP BY) -> layers and tests -> Telegram bot -> deploy.
+- Optional/later: Garmin import (unofficial library, credentials in `.env`), sneaker deal checks.
+- CSV first for BOMs, PDF reading is optional and goes behind an adapter.
+
+---
+
+## 17. The finance project (starts AFTER the tracker is done)
+
+A personal finance + long-term investing + some trading tracker. Same layers, new domain.
+
+**Core idea: a ledger.** Store immutable transactions (buy, sell, dividend, deposit, withdrawal, fee). Everything else (positions, cost basis, gain/loss, cash) is **derived** from them. If a number is wrong, fix the code and recompute. History is never edited, only corrected with a new entry.
+
+**MVP**
+1. Record transactions
+2. Positions and cost basis
+3. Prices from a market-data adapter (yfinance; a fake for tests) -> unrealized gain/loss
+4. Allocation (% per holding)
+5. Same features in the terminal and in Telegram (`/portfolio`, `/buy AAPL 10 185.20`)
+
+**Stretch:** realized gain/loss with FIFO, a simple budget tracker, price alerts, performance vs an index, then the AI agent ("how's my portfolio this month?" calling `get_portfolio` and `get_quote`).
+
+**Fintech details that impress interviewers**
+- **Never use floats for money.** Use `Decimal` or integer cents (SQLite has no decimal type: store cents or text).
+- **Immutable records + audit trail.** Corrections are new entries.
+- **Idempotency.** A repeated Telegram message must not create two trades (track message ids).
+- **Dates and time zones** are deliberate, exchange time vs my time.
+- **Tests on the money math.**
+
+*(A ledger practice set will be added to the lab around Feb 15, once the tracker is done. Not before.)*
+
+---
+
+## 18. How I learn finance (starts light around Feb 15, 30-60 min a week)
+
+The point is vocabulary and judgment, not stock picking. I should be able to explain: cost basis, dividends, ETFs vs stocks, diversification, expense ratios, compounding, realized vs unrealized gains, risk vs return.
+
+Titles below come from memory. **Check that each is still available and which edition is current before buying.** I did not verify links.
+
+| Type | Start here | Why |
+|---|---|---|
+| Book | *The Little Book of Common Sense Investing* (Bogle) | Short, clear case for low-cost index investing |
+| Book | *The Psychology of Money* (Housel) | Behavior and mindset, easy reading |
+| Book | *A Random Walk Down Wall Street* (Malkiel) | Broad tour of how markets work |
+| Book (later) | *The Intelligent Investor* (Graham) | Classic value-investing ideas; denser |
+| Video/course | Khan Academy: finance and capital markets | Free, builds the vocabulary |
+| Video/course | Yale "Financial Markets" (Robert Shiller) on Coursera | University-level overview |
+| YouTube | Ben Felix (Common Sense Investing), The Plain Bagel | Evidence-based explanations in plain language |
+| Reference | Investopedia | Look up any term while building |
+
+**Method:** after each chapter or video, write 3 sentences in my own words. For each term I learn, ask: "which table, field or function in my ledger does this become?"
+
+**Tech-for-finance reading**
+| Resource | Why |
+|---|---|
+| Modern Treasury's "Accounting for Developers" article series | How double-entry ledgers work, written for programmers |
+| Stripe's engineering blog on idempotency | Why repeated requests must be safe |
+| Python docs: `decimal` module | Correct money math |
+| Martin Fowler: the "Money" pattern (*Patterns of Enterprise Application Architecture*) | Handling currency in code |
+
+---
+
+## 19. How I stay on top of the field
+
+**Core technical books (read in this order, only as the build needs them)**
+1. *Architecture Patterns with Python* (Percival & Gregory), physical copy. Ch.1-2 now, ch.3-5 in phase 2, ch.6 (Unit of Work) in phase 3-4.
+2. *Fluent Python* (Ramalho): after the basics, to write more idiomatic Python.
+3. *Python Testing with pytest* (Okken): practical testing.
+4. *Designing Data-Intensive Applications* (Kleppmann): skim. Focus on data models, indexes, transactions, schema evolution, reliability. Skip the distributed-systems parts for now.
+5. *Design Patterns* (GoF): only Adapter, Strategy, Command. Skim the rest.
+6. SQL: any solid book or course on joins, GROUP BY, indexes, transactions (e.g. *Learning SQL*, Beaulieu). Practice weekly.
+7. Algorithms/data structures basics (e.g. *Grokking Algorithms*): enough for junior interviews.
+
+**Free courses:** Harvard CS50P (Python) and CS50 SQL are good for filling gaps.
+
+**Official docs beat tutorials:** Python, `sqlite3`, FastAPI, `python-telegram-bot`, pytest. For the agent stage: the Anthropic API docs on tool use.
+
+**Security and finance awareness (just awareness, not a goal):** OWASP Top 10, how secrets are stored (`.env`, never in Git), what PCI DSS and SOC 2 are, and what "open banking" / Plaid-style APIs do.
+
+**Newsletters/podcasts (pick 1-2, don't drown):** Python Weekly or Real Python for coding; Money Stuff (Matt Levine) for how finance really works; Fintech Business Weekly or Net Interest for fintech news.
+
+**Habit:** one hour a week, not a day. Read job postings for my target titles and write down the skills that repeat. That list is the real syllabus.
+
+---
+
+## 20. Pattern Lab (practice, local only)
+
+`lab/` has a plant-watering practice project (not committed) with failing pytest tests I fill in.
+```
+cd lab
+../.venv/bin/python -m pytest -x -q
+```
+Exercises 1-2 first (`domain.py`), then 3-6 (`repository.py`), then 7-9 (`services.py`), then 10 (`adapters.py`).
+Loop: **predict -> red -> green -> refactor.** When stuck over 20 minutes, ask with my code and the full error.
+
+### This week (Dec 17-20)
+- [ ] Lab exercises 1 and 2
+- [ ] Half-page, plain-English explanation of the BOM script, step by step
+- [ ] Ask one of the 5 coworkers how much time the script saves per use (resume number)
+- [ ] Look at job postings in Fort Lauderdale, Miami and remote; list repeated skills and titles

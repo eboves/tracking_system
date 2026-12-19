@@ -11,3 +11,9 @@ __pycache__/
 
 
 
+.pytest_cache/
+
+/lab
+# Personal notes (local only)
+learning_notes.md
+*.docx

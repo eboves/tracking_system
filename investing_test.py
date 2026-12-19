@@ -38,18 +38,18 @@
 # else:
 #     print("this did not work")
 
-from sneakers import view_sneaker
-from db import connect
+# from sneakers import view_sneaker
+# from db import connect
 
-def get_sneaker_name_from_id(id):
-    with connect() as conn:
-        cur = conn.execute("SELECT model FROM Sneakers WHERE id = ?", (id,))
-        sneaker = cur.fetchall()
-    if not sneaker:
-        return "Sneaker not in DATABASE"
-    for id in sneaker:
-        return id[0]
+# def get_sneaker_name_from_id(id):
+#     with connect() as conn:
+#         cur = conn.execute("SELECT model FROM Sneakers WHERE id = ?", (id,))
+#         sneaker = cur.fetchall()
+#     if not sneaker:
+#         return "Sneaker not in DATABASE"
+#     for id in sneaker:
+#         return id[0]
     
 
-sneaker = get_sneaker_name_from_id(2)
-print(sneaker)
+# sneaker = get_sneaker_name_from_id(2)
+# print(sneaker)

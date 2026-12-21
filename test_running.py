@@ -27,4 +27,4 @@ def test_parse_time_text_only():
 
 def test_run_around_parse_time_convert_to_hours():
     original = "1:05:30"
-    assert convert_to_hours(parse_time("1:05:30")) == original
+    assert convert_to_hours(parse_time(original)) == original

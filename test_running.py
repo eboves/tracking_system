@@ -20,7 +20,6 @@ def test_parse_time_too_many_colons():
     with pytest.raises(ValueError):
         parse_time("1:2:3:4")
 
-
 def test_parse_time_text_only():
     with pytest.raises(ValueError):
         parse_time("abc")

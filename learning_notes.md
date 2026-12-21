@@ -735,3 +735,66 @@ Loop: **predict -> red -> green -> refactor.** When stuck over 20 minutes, ask w
 - [ ] Half-page, plain-English explanation of the BOM script, step by step
 - [ ] Ask one of the 5 coworkers how much time the script saves per use (resume number)
 - [ ] Look at job postings in Fort Lauderdale, Miami and remote; list repeated skills and titles
+
+---
+
+## 21. Concept: the shape of a test (pytest)
+
+A test runs my function and **asserts** the answer is what I expect. `assert` means "this must be true": if it's false, the test fails.
+
+### Shape 1: check the answer
+
+```python
+def test_name_of_test():
+    assert function_i_want_to_test(value_it_takes) == expected_value
+```
+
+"When I give my function **this**, I expect **that** back."
+
+```python
+def test_parse_time_minutes_and_seconds():
+    assert parse_time("45:30") == 2730
+```
+
+### Shape 2: check that it raises an error
+
+```python
+import pytest
+
+def test_name_of_test():
+    with pytest.raises(ErrorType):
+        function_i_want_to_test(bad_value)
+```
+
+"When I give my function **this bad thing**, I expect it to **complain** with this error." If no error happens, the test fails.
+
+```python
+def test_parse_time_text_only():
+    with pytest.raises(ValueError):
+        parse_time("abc")
+```
+
+`ErrorType` is the kind of error I expect, like `ValueError`, `KeyError` or `ZeroDivisionError`.
+
+### Longer tests: Arrange, Act, Assert
+
+When a test needs setup, split it into 3 steps:
+
+```python
+def test_round_trip():
+    original = "1:05:30"                             # Arrange: set things up
+    result = convert_to_hours(parse_time(original))  # Act: run the code
+    assert result == original                        # Assert: check the answer
+```
+
+**Round trip test:** two functions that do opposite jobs should give back what I started with. I don't need to know the middle value.
+
+### Rules
+
+- File names start with `test_` and function names start with `test_`, or pytest ignores them.
+- Give tests long names that describe the situation, so a failure tells me what broke.
+- **One idea per test.**
+- Other checks work too: `assert result > 0`, `assert "Nike" in result`, `assert result is None`.
+- Break a test on purpose once, to prove it really checks something.
+- Writing a test forces a decision: what *should* `parse_time("45")` return? Decide, then make the test match.
+- Run all tests with `pytest` (or `pytest -q` for short output).

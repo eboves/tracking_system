@@ -55,49 +55,49 @@ from running import add_run
 
 # sneaker = get_sneaker_name_from_id(2)
 
-# print(sneaker)
+# # print(sneaker)
 
-def ask_number(question, convert=int):
+# def ask_number(question, convert=int):
 
-    while True:
-        try:
-            num = convert(input(question).strip())
-            return num
-        except ValueError:
-            print("That's not a number.")
+#     while True:
+#         try:
+#             num = convert(input(question).strip())
+#             return num
+#         except ValueError:
+#             print("That's not a number.")
 
-# hola = ask_number("Enter distance: ", float)
-
-
-def parse_time(text):
-    time_to_parse = text.split(":")
-    if len(time_to_parse) > 3:
-        raise ValueError("Too many colon.")
-
-    seconds = 0
-    for t in time_to_parse:
-        seconds = seconds * 60 + int(t)
-    return seconds
-
-time_in_seconds = ask_number("Enter time (h:mm:ss or mm:ss): ", parse_time)
+# # hola = ask_number("Enter distance: ", float)
 
 
-print(time_in_seconds)
+# def parse_time(text):
+#     time_to_parse = text.split(":")
+#     if len(time_to_parse) > 3:
+#         raise ValueError("Too many colon.")
 
-def from_sec_to_text(seconds):
-    hour, rest = divmod(seconds, 3600)
-    minute, sec = divmod(rest, 60)
+#     seconds = 0
+#     for t in time_to_parse:
+#         seconds = seconds * 60 + int(t)
+#     return seconds
 
-    if hour:
-        return f"{hour}:{minute:02}:{sec:02}"
-    return f"{minute:02}:{sec:02}"
-
-
-time = from_sec_to_text(time_in_seconds)
-print(time)
-
-pace = from_sec_to_text(int(time_in_seconds/13.1))
+# time_in_seconds = ask_number("Enter time (h:mm:ss or mm:ss): ", parse_time)
 
 
-print(pace)
+# print(time_in_seconds)
+
+# def from_sec_to_text(seconds):
+#     hour, rest = divmod(seconds, 3600)
+#     minute, sec = divmod(rest, 60)
+
+#     if hour:
+#         return f"{hour}:{minute:02}:{sec:02}"
+#     return f"{minute:02}:{sec:02}"
+
+
+# time = from_sec_to_text(time_in_seconds)
+# print(time)
+
+# pace = from_sec_to_text(int(time_in_seconds/13.1))
+
+
+# print(pace)
 

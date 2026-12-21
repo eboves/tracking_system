@@ -1,6 +1,7 @@
 from db import connect
 from datetime import date
 from sneakers import view_sneaker
+from helpers import ask_number
 
 def get_sneaker_name_from_id(id):
     with connect() as conn:
@@ -11,13 +12,38 @@ def get_sneaker_name_from_id(id):
     for id in sneaker:
         return id[0]
 
-def ask_number(question, convert=int):
-    while True:
-        try:
-            num = convert(input(question).strip())
-            return num
-        except ValueError:
-            print("Enter a valid number.")
+# This function take a string like "1:45:50" and convert it into seconds.
+def parse_time(text):
+    "1:45:50"
+    time_to_parse = text.split(":")
+    if len(time_to_parse) > 3:
+        raise ValueError("too many colons")
+    seconds = 0
+    for t in time_to_parse:
+        seconds = seconds * 60 + int(t)
+    return seconds
+
+
+def convert_to_hours(seconds):
+    hour, rest = divmod(seconds, 3600)
+    min, sec = divmod(rest, 60)
+
+    if hour:
+        return f"{hour}:{min:02}:{sec:02}"
+    return f"{min:02}:{sec:02}"
+
+
+
+
+
+
+# def ask_number(question, convert=int):
+#     while True:
+#         try:
+#             num = convert(input(question).strip())
+#             return num
+#         except ValueError:
+#             print("Enter a valid number.")
 
 def add_run():
     print("Sneakers ID-SNEAKER BRAND-SNEAKER MODEL")

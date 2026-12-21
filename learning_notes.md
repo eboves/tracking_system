@@ -798,3 +798,42 @@ def test_round_trip():
 - Break a test on purpose once, to prove it really checks something.
 - Writing a test forces a decision: what *should* `parse_time("45")` return? Decide, then make the test match.
 - Run all tests with `pytest` (or `pytest -q` for short output).
+
+---
+
+## 22. Concept: reading errors and pytest failures
+
+### How to read a pytest failure (4 steps)
+
+1. **Start at the bottom, with the summary.** `FAILED test_models.py::test_distance_value_zero - Failed: DID NOT RAISE ValueError` tells me **which test** failed and **what kind** of problem it was.
+2. **Find the `>` line: where.** The arrow points at the exact line that failed. `test_models.py:20` under it is the file and line number.
+3. **Read the `E` lines: what.** `E` = Error, pytest's explanation in plain words. Lines starting with `+ where` show the actual values, for example `where 0 = Run(...).distance`.
+4. **Ask: what did I expect, and what actually happened?** The error says *what*. I figure out *why* by following the code step by step.
+
+**Habit:** before changing any code, fill in this sentence:
+
+> "I expected ___ to happen, but ___ happened, because ___."
+
+If I can't fill in the "because", add a `print()` to see what's going on. Don't change things at random until it passes.
+
+### Error types to recognize
+
+| Error | Means |
+|---|---|
+| `AssertionError` | My `assert` was false: I got a different answer than expected |
+| `DID NOT RAISE` | I expected an error (`pytest.raises`) and none happened |
+| `AttributeError` | I asked an object for something it doesn't have (typo, old name, or wrong object) |
+| `TypeError` | Wrong kind of value (like `"45:30" / 5`), or the wrong number of arguments |
+| `NameError` | I used a name Python has never heard of (typo, or forgot to import) |
+| `ValueError` | Right type but bad value, like `int("abc")` |
+| `SyntaxError` | Python can't even read the file (like `raise.ValueError`). Nothing in the file runs. |
+| `KeyError` | A dict doesn't have that key. Use `.get()` if it might be missing. |
+| `ZeroDivisionError` | I divided by 0 |
+| `sqlite3.IntegrityError` | The database refused to save, for example a foreign key pointing to a row that doesn't exist |
+
+### Real examples I hit
+
+- **`AttributeError: 'float' object has no attribute 'distance'`**: I called `Run.pace(dis/sec)` on the **class**, so `self` became a float. pytest showed `self = 0.00207...`, which was the clue. Fix: call it on the object, `run.pace()`.
+- **`AttributeError: 'Run' object has no attribute 'time_in_seconds'`**: I renamed a field but forgot to update the method. It only showed up when `pace()` was actually **called**, which is why tests matter.
+- **`DID NOT RAISE ValueError`**: inside `pytest.raises` I only **read** `run.distance`. Reading a value never raises. The `raise` lives inside `pace()`, so the block has to call `run.pace()`.
+- **`AssertionError: assert 0`**: `assert run.distance` with distance `0` fails, because `0` counts as false. Don't put `assert` inside `pytest.raises`; just do the action that should fail.

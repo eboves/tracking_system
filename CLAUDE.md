@@ -35,10 +35,12 @@ Their own notes are in `learning_notes.md` (roadmap, career plan, concept notes)
 - sqlite3: `connect()`, `with connect() as conn` (auto-commit), `?` placeholders, the one-item tuple `(x,)`, `fetchall`/`fetchone`, `rowcount`, INSERT/SELECT/UPDATE/DELETE, foreign keys
 - CRUD, "store facts, calculate the rest", `SUM`/`GROUP BY` (seen once, not practiced)
 - yfinance basics (`Ticker(...).info`)
-- pytest: `assert`, `pytest.raises`, Arrange/Act/Assert, round-trip tests (see `learning_notes.md` section 21)
+- pytest: `assert`, `pytest.raises`, Arrange/Act/Assert, round-trip tests, a fresh object in each test (see `learning_notes.md` section 21)
+- Reading errors: the 4-step way to read a pytest failure (summary → `>` line → `E` lines → expected vs. actual) and the common error types (see `learning_notes.md` section 22)
+- Classes: class vs object (cookie cutter), `__init__`/`self`, `@dataclass`, methods that use the object's own data (`run.pace()`, not `Run.pace(...)`), `int | None` = `Optional[int]`, fields with defaults go last, dataclass vs Pydantic (dataclass types are labels only; Pydantic validates at the edges)
 - Git: commit, push, pull, branch, merge, `.gitignore`
 
-**Not learned yet:** classes (in progress), JOIN, transactions beyond `with`, indexes, fakes/mocks, type hints beyond the basics.
+**Not learned yet:** JOIN, transactions beyond `with`, indexes, fakes/mocks, `__post_init__`, pytest fixtures, type hints beyond the basics.
 
 ---
 
@@ -49,8 +51,8 @@ Decision made with them: use **this project**, not a new one. Teach **Part 1 of 
 | Stage | Topic | In the project | Status |
 |---|---|---|---|
 | 1 | Tests (pytest) | `test_running.py` for `parse_time` / `convert_to_hours` | ✅ done, merged |
-| 2 | Classes, `@dataclass` | `models.py` with `Sneaker`, `Run` + `pace()`; `test_models.py` | ⏳ **assigned, not started** |
-| 3 | Domain model | Rules in the classes, e.g. sneaker worn out after N miles | |
+| 2 | Classes, `@dataclass` | `models.py` with `Sneaker`, `Run` + `pace()`; `test_models.py` | ✅ done, merged (13 tests pass) |
+| 3 | Domain model | Rules in the classes, e.g. sneaker worn out after N miles | ⏭️ **next, not started** |
 | 4 | Repository | Move all SQL behind a repository; a fake repository for tests | |
 | 5 | Service layer | Logic separate from `input()`/`print()`; menus become thin | |
 | 6 | Unit of Work + transactions | All-or-nothing saves (DDIA: ACID) | |
@@ -59,15 +61,24 @@ Decision made with them: use **this project**, not a new one. Teach **Part 1 of 
 
 This fits the timeline in their notes (layers + tests, Jan 18 – Feb 14).
 
-### Stage 2 assignment (as given)
+### Where Stage 2 ended
 
-On a branch `add-models`:
-1. `models.py`: dataclasses `Sneaker` (brand, model, id) and `Run` (date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id, id). `id: int | None = None`, last, because fields with defaults must come last (they were told to try putting it first to see the error).
-2. `Run.pace()` returns **seconds per mile as an int** (`int(duration_seconds / distance)`). It doesn't format text: the domain returns numbers and display code formats them. They must decide what happens when distance is 0.
-3. `test_models.py`: pace for 13.1 mi / 6300 s is 480; sneaker attributes; a new run has `id is None`; the distance-0 behavior.
-4. Don't connect the classes to the database or `running.py` yet (that's Stage 4).
+- `models.py`: `Sneaker(brand, model, id=None)` and `Run(date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id, id=None)`. **`sneaker_id` is required** (their decision: every run must record its sneaker). `Run.pace()` returns seconds per mile as an int, and raises `ValueError("Distance must be greater than 0.")` when distance is `<= 0`.
+- `test_models.py` covers: pace 13.1 mi / 6300 s = 480, sneaker attributes, a new run has `id is None`, distance 0 raises, negative distance raises.
+- **`models.py` isn't used by the app yet, on purpose.** They asked about this and were told: build and test the "engine on a stand" first, and connect it in Stage 4 (the repository turns rows into `Run` objects). The layers picture was shown: menus → services → models ← repository.
+- Mistakes they made and learned from (use these as reference points): calling `Run.pace(x)` on the class so `self` became a float; renaming a field but not the method that uses it; reading `run.distance` inside `pytest.raises` instead of calling `run.pace()`; `assert` inside `pytest.raises`.
 
-Taught already: class vs object (cookie cutter), plain class with `__init__`/`self`, `@dataclass` as the shortcut (auto `__init__`, printing, `==`), methods, the `str`/`int`/`float` type labels.
+### Quiz on 2026-12-21 (15 questions on everything so far)
+
+- **Solid:** functions as values / calling with `()`, `return` vs `return value`, store facts and calculate the rest, why seconds instead of text, `DID NOT RAISE` fix, `self`, field order with defaults, `self` missing from a method.
+- **Partial, revisit:** the one-item tuple bug (`"12"` gives **2 bindings** and raises an error, not "uses 1"); `.get()` vs `[]` (they knew `None`, but not that `[]` raises `KeyError`); `Run.pace(run)` vs `run.pace()` (both work; they thought `run.pace()` "creates an object"); `.gitignore` only affects **untracked** files.
+- **Weak, re-teach:** why to validate input right away (bad data is saved quietly and crashes later, far from the cause); dataclass types are **labels only** (they thought an error handler decides; really there's no error at creation, only a `TypeError` later in `pace()`).
+- **Done 2026-12-22:** Q8 and Q9 answered correctly (both test shapes). Bonus: they saw that NULL means "no link to a sneaker". They were then taught that the real problem is the class and the table **disagreeing**: code that skips the class can save NULL, and loading that row breaks the class's rule. They asked what "stage" meant (the 8-stage plan above), so mention stage numbers together with their names.
+- Before starting Stage 3, briefly re-check the weak points (Q7, Q14).
+
+### Stage 3 kickoff (teaser already given)
+
+They were told: classes will start holding **rules**, not just data, e.g. "a sneaker is worn out after 400 miles", and asked to think about where that rule belongs and how a sneaker knows its miles. Start Stage 3 from that question. Ideas that fit: validating at creation with `__post_init__` (distance > 0, zone 1–5) versus inside methods; a `Sneaker` method such as `is_worn_out(total_miles)` or a mileage computed from a list of runs; pytest fixtures once they notice they repeat `Run(...)` in every test (they were told to say when they notice this).
 
 ---
 
@@ -80,3 +91,5 @@ Taught already: class vs object (cookie cutter), plain class with `__init__`/`se
 - `parse_time("45")` returns 45 **seconds**. This is an open design decision (a runner may mean minutes).
 - `investing.py` holds placeholder functions. `investing_test.py` is a scratch file for experiments.
 - `ask_number` lives in `helpers.py`. `parse_time` and `convert_to_hours` live in `running.py`.
+- The `Runs.sneaker_id` column in the database still allows NULL, but `Run.sneaker_id` is required in the class. Fix it in Stage 7 (migrations).
+- `learning_notes.md` is listed in `.gitignore` but is still tracked, so it gets pushed. They were told about this and the two options (stop ignoring it, or `git rm --cached`); it's their call.

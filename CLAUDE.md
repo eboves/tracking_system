@@ -38,9 +38,11 @@ Their own notes are in `learning_notes.md` (roadmap, career plan, concept notes)
 - pytest: `assert`, `pytest.raises`, Arrange/Act/Assert, round-trip tests, a fresh object in each test (see `learning_notes.md` section 21)
 - Reading errors: the 4-step way to read a pytest failure (summary → `>` line → `E` lines → expected vs. actual) and the common error types (see `learning_notes.md` section 22)
 - Classes: class vs object (cookie cutter), `__init__`/`self`, `@dataclass`, methods that use the object's own data (`run.pace()`, not `Run.pace(...)`), `int | None` = `Optional[int]`, fields with defaults go last, dataclass vs Pydantic (dataclass types are labels only; Pydantic validates at the edges)
-- Git: commit, push, pull, branch, merge, `.gitignore`
+- Domain model (Stage 3): `__post_init__` validation (the "bouncer"), `__post_init__` vs tests (the "manager checking the bouncer"), methods with extra parameters, a method calling another through `self`, ALL-CAPS constants, returning a comparison directly, "the domain returns facts (numbers, `True`/`False`), display code formats them"
+- Stronger testing: the line that should fail goes inside `pytest.raises` (it's a net), "would a bug make this test fail?" (exact asserts like `== 15`, not `<= 400`), tests that pass for the wrong reason, `match=`, testing edges, mutation testing (break the code on purpose and see if a test fails), `is True`/`is False`/`is None` vs `==` (`1 == True`). Taught but **not used yet**: helper functions with defaults (`make_run(distance=..., sneaker_id=...)`), keyword arguments, `@pytest.fixture`.
+- Git: commit, push, pull, branch, merge, `.gitignore`, one branch per feature and merge when it's done
 
-**Not learned yet:** JOIN, transactions beyond `with`, indexes, fakes/mocks, `__post_init__`, pytest fixtures, type hints beyond the basics.
+**Not learned yet:** JOIN, transactions beyond `with`, indexes, fakes/mocks, type hints beyond the basics, `sum()` with a generator.
 
 ---
 
@@ -52,8 +54,8 @@ Decision made with them: use **this project**, not a new one. Teach **Part 1 of 
 |---|---|---|---|
 | 1 | Tests (pytest) | `test_running.py` for `parse_time` / `convert_to_hours` | ✅ done, merged |
 | 2 | Classes, `@dataclass` | `models.py` with `Sneaker`, `Run` + `pace()`; `test_models.py` | ✅ done, merged (13 tests pass) |
-| 3 | Domain model | Rules in the classes, e.g. sneaker worn out after N miles | 🟡 **Part 1 done** (`__post_init__` validation, 17 tests pass, branch `domain_rules`). They were asked to: delete the commented-out check in `pace()`, rename 2 misleading test names, add an empty-brand test; optionally `match=` and edge tests (zone 1/5). **Part 2 in progress** on branch `sneaker_miles` (Part 1 merged to main): `MAX_SNEAKER_MILES`, `Sneaker.total_miles(runs)`, `is_worn_out(runs)` written. To do: fix the sneaker id mismatch in the 2 `is_worn_out` tests, add an exactly-400 test (they chose `>=`), add `make_run` + a `sneaker` fixture, use `is True`/`is False`. Notes: `learning_notes.md` sections 23–24. |
-| 4 | Repository | Move all SQL behind a repository; a fake repository for tests | |
+| 3 | Domain model | Validation rules + sneaker miles / worn out | ✅ done, merged to main (24 tests pass). Two small leftovers, see "Where Stage 3 ended". |
+| 4 | Repository | Move all SQL behind a repository; a fake repository for tests | ⏭️ **next, not started** |
 | 5 | Service layer | Logic separate from `input()`/`print()`; menus become thin | |
 | 6 | Unit of Work + transactions | All-or-nothing saves (DDIA: ACID) | |
 | 7 | Indexes + migrations | Speed up queries; add a column without deleting `tracker.db` | |
@@ -63,8 +65,7 @@ This fits the timeline in their notes (layers + tests, Jan 18 – Feb 14).
 
 ### Where Stage 2 ended
 
-- `models.py`: `Sneaker(brand, model, id=None)` and `Run(date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id, id=None)`. **`sneaker_id` is required** (their decision: every run must record its sneaker). `Run.pace()` returns seconds per mile as an int, and raises `ValueError("Distance must be greater than 0.")` when distance is `<= 0`.
-- `test_models.py` covers: pace 13.1 mi / 6300 s = 480, sneaker attributes, a new run has `id is None`, distance 0 raises, negative distance raises.
+- `models.py`: `Sneaker(brand, model, id=None)` and `Run(date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id, id=None)`. **`sneaker_id` is required** (their decision: every run must record its sneaker). `Run.pace()` returns seconds per mile as an int.
 - **`models.py` isn't used by the app yet, on purpose.** They asked about this and were told: build and test the "engine on a stand" first, and connect it in Stage 4 (the repository turns rows into `Run` objects). The layers picture was shown: menus → services → models ← repository.
 - Mistakes they made and learned from (use these as reference points): calling `Run.pace(x)` on the class so `self` became a float; renaming a field but not the method that uses it; reading `run.distance` inside `pytest.raises` instead of calling `run.pace()`; `assert` inside `pytest.raises`.
 
@@ -74,11 +75,22 @@ This fits the timeline in their notes (layers + tests, Jan 18 – Feb 14).
 - **Partial, revisit:** the one-item tuple bug (`"12"` gives **2 bindings** and raises an error, not "uses 1"); `.get()` vs `[]` (they knew `None`, but not that `[]` raises `KeyError`); `Run.pace(run)` vs `run.pace()` (both work; they thought `run.pace()` "creates an object"); `.gitignore` only affects **untracked** files.
 - **Weak, re-teach:** why to validate input right away (bad data is saved quietly and crashes later, far from the cause); dataclass types are **labels only** (they thought an error handler decides; really there's no error at creation, only a `TypeError` later in `pace()`).
 - **Done 2026-12-22:** Q8 and Q9 answered correctly (both test shapes). Bonus: they saw that NULL means "no link to a sneaker". They were then taught that the real problem is the class and the table **disagreeing**: code that skips the class can save NULL, and loading that row breaks the class's rule. They asked what "stage" meant (the 8-stage plan above), so mention stage numbers together with their names.
-- Before starting Stage 3, briefly re-check the weak points (Q7, Q14).
+- The weak points (Q7, Q14) were revisited in Stage 3: `__post_init__` is exactly "validate right away". They seemed to get it, but a quick check question later wouldn't hurt.
 
-### Stage 3 kickoff (teaser already given)
+### Where Stage 3 ended (merged to main 2026-12-22)
 
-They were told: classes will start holding **rules**, not just data, e.g. "a sneaker is worn out after 400 miles", and asked to think about where that rule belongs and how a sneaker knows its miles. Start Stage 3 from that question. Ideas that fit: validating at creation with `__post_init__` (distance > 0, zone 1–5) versus inside methods; a `Sneaker` method such as `is_worn_out(total_miles)` or a mileage computed from a list of runs; pytest fixtures once they notice they repeat `Run(...)` in every test (they were told to say when they notice this).
+- **Part 1, validation:** `Sneaker.__post_init__` rejects an empty brand or model. `Run.__post_init__` rejects distance `<= 0`, duration `<= 0`, and zone outside 1–5, each with its own message. The old distance check in `pace()` was removed (a bad run can't exist). Tests create the bad object **inside** `pytest.raises`; one zone test uses `match="Zone"`.
+- **Part 2, miles:** `MAX_SNEAKER_MILES = 400`. `Sneaker.total_miles(runs)` loops over a list of `Run` objects and adds the distance of runs where `run.sneaker_id == self.id`. `Sneaker.is_worn_out(runs)` returns `self.total_miles(runs) >= MAX_SNEAKER_MILES` (they chose `>=`; their reason was "400 isn't set in stone", and they were shown that a clearer reason is "warn me when it reaches the limit").
+- Mistakes they made and learned from: creating the bad run outside `pytest.raises` (6 failing tests); test names saying the opposite of the test; loose asserts (`<= 400`); `is_worn_out` returning a message string or `None`; copy-pasted runs with the wrong sneaker id (one test failed, another **passed for the wrong reason**).
+- Notes: `learning_notes.md` sections 23 (validation) and 24 (miles, strong tests, `is` vs `==`).
+
+**Leftovers they agreed to (do these before or early in Stage 4):**
+1. The exactly-400 test only checks `total_miles(...) == 400`. It needs `assert sneaker.is_worn_out(runs) is True` too. Have them do the mutation experiment: change `>=` to `>`, see that all 24 tests still pass, add the assert, and see one fail.
+2. `make_run` + a `sneaker` fixture are taught but not used yet. `test_models.py` still repeats the same three-run list 4 times. Good warm-up refactor.
+
+### Stage 4 kickoff (not started)
+
+Connect `models.py` to the database. Suggested path: start from a question they can answer ("`view_runs` unpacks 8 values from a tuple; what if a function gave you `Run` objects instead?"). Build a `SqliteRunRepository` (and one for sneakers) with `add(run)`, `get(id)`, `list()` that turns rows into `Run`/`Sneaker` objects, then a `FakeRunRepository` (a list in memory) to show why the pattern helps testing. Expect the class/table disagreement (NULL `sneaker_id`, minutes vs seconds in old rows) to show up here: old rows may fail `Run.__post_init__`. Use that as a lesson, and suggest deleting old test data. A good first real use: show each sneaker's miles and a worn-out warning in the sneakers menu.
 
 ---
 

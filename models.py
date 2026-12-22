@@ -6,6 +6,12 @@ class Sneaker:
     model: str
     id: int | None = None
 
+    def __post_init__(self):
+        if not self.brand:
+            raise ValueError("Brand can not be empty.")
+        if not self.model:
+            raise ValueError("Model can not be empty")
+
 @dataclass
 class Run:
     date: str
@@ -18,7 +24,13 @@ class Run:
     sneaker_id: int # by removing the None, it forces the sneaker to have an id
     id: int | None = None
 
-    def pace(self):
-        if self.distance <= 0.0:
+    def __post_init__(self):
+        if self.distance <= 0:
             raise ValueError("Distance must be greater than 0.")
+        if self.duration_seconds <= 0:
+            raise ValueError("Duration must be greater than 0.")
+        if not 1 <= self.zone <= 5:
+            raise ValueError("Zone must be between 1 and 5.")
+
+    def pace(self):
         return int(self.duration_seconds/self.distance)

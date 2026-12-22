@@ -837,3 +837,138 @@ If I can't fill in the "because", add a `print()` to see what's going on. Don't 
 - **`AttributeError: 'Run' object has no attribute 'time_in_seconds'`**: I renamed a field but forgot to update the method. It only showed up when `pace()` was actually **called**, which is why tests matter.
 - **`DID NOT RAISE ValueError`**: inside `pytest.raises` I only **read** `run.distance`. Reading a value never raises. The `raise` lives inside `pace()`, so the block has to call `run.pace()`.
 - **`AssertionError: assert 0`**: `assert run.distance` with distance `0` fails, because `0` counts as false. Don't put `assert` inside `pytest.raises`; just do the action that should fail.
+
+---
+
+## 23. Concept: the domain model and validation rules (Stage 3, Part 1)
+
+### What "domain" means
+
+The **domain** is the real-world thing my app is about: **running and sneakers**. The **domain model** is my code's version of its **rules**:
+
+- A run can't have a distance of 0 or less
+- Heart rate zones go from 1 to 5
+- A sneaker is worn out after 400 miles (Part 2)
+
+These rules are true **however** the data is stored (SQLite, a spreadsheet) and **however** it's typed in (terminal, phone, website). So they live in `models.py`, the center of the app, not in the menus or the database code.
+
+**Big idea from *Architecture Patterns with Python*:** keep the rules in one place, in plain Python, away from the database and the screen. Then they're easy to find, easy to test, and every part of the app follows them.
+
+### The problem: bad objects could exist
+
+Before Part 1, this worked with no error:
+
+```python
+run = Run("2026-12-22", "easy", 0, 6300, 145, 2, 1)   # distance 0, no complaint
+```
+
+The error only showed up **later**, when something called `run.pace()`. That's the same lesson as quiz #7 and #14: **bad data that isn't stopped right away causes a crash somewhere else later.**
+
+New rule: **a run with distance 0 shouldn't be possible to create at all.**
+
+### The tool: `__post_init__`
+
+`@dataclass` writes `__init__` for me. If I write a method called **`__post_init__`**, Python runs it **automatically, right after** the fields are filled in ("post" = after).
+
+```python
+@dataclass
+class Run:
+    date: str
+    run_type: str
+    distance: float
+    duration_seconds: int
+    avg_hr: int
+    zone: int
+    sneaker_id: int
+    id: int | None = None
+
+    def __post_init__(self):
+        if self.distance <= 0:
+            raise ValueError("Distance must be greater than 0.")
+        if self.duration_seconds <= 0:
+            raise ValueError("Duration must be greater than 0.")
+        if not 1 <= self.zone <= 5:
+            raise ValueError("Zone must be between 1 and 5.")
+```
+
+- **One `__post_init__` per class**, with all the checks inside it, one `if` per rule. A second `__post_init__` would replace the first.
+- **Not every field needs a rule.** Ask: *"Would this value be impossible in real life?"* A 0-mile run or zone 9 is impossible, so they get a rule. A run type I've never heard of isn't impossible, so it doesn't.
+- `1 <= self.zone <= 5` reads like math class: "zone is between 1 and 5". I raise when it's **not** true.
+- `if not self.model` uses truthiness: an empty string `""` counts as false.
+- Give each rule its **own clear message**, so I know which rule failed.
+
+**Why it's stronger than `ask_number`:** `ask_number` only protects the terminal. `__post_init__` protects **every** way a run gets created: terminal, website, phone, or my own buggy code.
+
+**Side effect:** `pace()` doesn't need its own `distance <= 0` check anymore. A run with a bad distance can't exist, so that check could never be true. Delete code that can never run.
+
+### `__post_init__` vs tests
+
+| | `__post_init__` (the bouncer) | Tests (the manager checking the bouncer) |
+|---|---|---|
+| Runs when? | Every time the app creates an object | Only when I run `pytest` |
+| Protects | My **data** | My **code** |
+| Part of the app? | Yes | No |
+| Who it's for | Everything that creates objects, including my own code | Me, the developer |
+
+I need **both**. Without the bouncer, bad data gets in. Without tests, I don't **know** the bouncer works (maybe I wrote `>=` instead of `<=`, which I've done before).
+
+**Every rule in `__post_init__` gets a test.**
+
+### Which line goes inside `with pytest.raises`?
+
+**The rule: the line that should raise the error goes inside the `with`.**
+
+`pytest.raises` is a **net**: it only catches errors that happen **inside** it. An error before the net crashes the test.
+
+Go through the test line by line and ask: **"Should this line work, or fail?"**
+- **Should work** → outside the `with` (save it in a variable if I need it later)
+- **Should fail** → inside the `with`
+
+**Before Part 1**, creating the run worked and `pace()` failed:
+
+```python
+def test_distance_value_zero():
+    run = Run("2026-12-21", "long", 0, 6300, 145, 2, 3)   # should work → outside
+    with pytest.raises(ValueError):
+        run.pace()                                       # should fail → inside
+```
+
+**After Part 1**, the bouncer stops the run at creation, so `Run(...)` is the line that fails:
+
+```python
+def test_distance_value_zero():
+    with pytest.raises(ValueError):
+        Run("2026-12-21", "long", 0, 6300, 145, 2, 3)     # should fail → inside
+```
+
+No variable here: the run is never created, so there's nothing to save.
+
+| Test | `Run(...)` should... | `pace()` should... | Inside the `with` |
+|---|---|---|---|
+| Pace is 480 | work | work | nothing (no `with` at all) |
+| Distance 0, old design | work | fail | `run.pace()` |
+| Distance 0, now | **fail** | never reached | `Run(...)` |
+| Zone 6 | **fail** | never reached | `Run(...)` |
+
+**My mistake:** I wrote `run = Run(..., zone=6, ...)` and then `assert run.zone <= 5`. The run never exists, because the error happens on the first line, before any check. 6 tests failed, but each failure showed **my own error message**, which proved the bouncer worked; the tests were just asking the wrong question.
+
+**When the design changes, tests have to change too.** The error moved from `pace()` to `Run(...)`, so the tests had to move with it. The failing tests showed me exactly which ones.
+
+### How to decide what a test checks
+
+Before writing a test, ask: **"When I do this, what should happen?"**
+
+- **"It should work and give me ___"** → assert shape: `assert run.pace() == 480`
+- **"It should be refused"** → raises shape, with the refused action inside: `with pytest.raises(ValueError): Run(...)`
+
+### Good habits for these tests
+
+- **One bad value per test.** A raises test passes for **any** `ValueError`. If a zone test also had distance `0`, it would pass because of the **distance** rule, and I'd never know the zone rule was broken.
+- **Check which error with `match=`:**
+  ```python
+  with pytest.raises(ValueError, match="Zone"):
+      Run("2026-12-22", "long", 13.1, 6300, 145, 6, 3)
+  ```
+  This only passes if the error message contains "Zone".
+- **Test the edges.** Zone `1` and zone `5` should be **allowed**. Testing the exact edges catches `<` vs `<=` mistakes.
+- **Names say what's tested:** `test_<what>_<situation>_<expected result>`, for example `test_zone_six_is_rejected`. My `test_duration_greater_than_zero` actually tested duration **0**, so the name said the opposite of the test.

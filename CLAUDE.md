@@ -52,7 +52,7 @@ Decision made with them: use **this project**, not a new one. Teach **Part 1 of 
 |---|---|---|---|
 | 1 | Tests (pytest) | `test_running.py` for `parse_time` / `convert_to_hours` | ✅ done, merged |
 | 2 | Classes, `@dataclass` | `models.py` with `Sneaker`, `Run` + `pace()`; `test_models.py` | ✅ done, merged (13 tests pass) |
-| 3 | Domain model | Rules in the classes, e.g. sneaker worn out after N miles | ⏭️ **next, not started** |
+| 3 | Domain model | Rules in the classes, e.g. sneaker worn out after N miles | 🟡 **Part 1 done** (`__post_init__` validation, 17 tests pass, branch `domain_rules`). They were asked to: delete the commented-out check in `pace()`, rename 2 misleading test names, add an empty-brand test; optionally `match=` and edge tests (zone 1/5). **Part 2 next:** sneaker miles and worn-out. Notes: `learning_notes.md` section 23. |
 | 4 | Repository | Move all SQL behind a repository; a fake repository for tests | |
 | 5 | Service layer | Logic separate from `input()`/`print()`; menus become thin | |
 | 6 | Unit of Work + transactions | All-or-nothing saves (DDIA: ACID) | |

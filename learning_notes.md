@@ -1110,3 +1110,109 @@ assert sneaker.is_worn_out(runs) is True   # 1 is True → fails, bug caught
 |---|---|
 | `True`, `False`, `None` | `is` (`is True`, `is False`, `is None`) |
 | Anything else (numbers, text, objects) | `==` (`== 15`, `== "Nike"`) |
+
+---
+
+## 25. Cheat sheet: when do I need each pattern?
+
+**The big rule: start simple. Add a pattern when I feel the pain it fixes.** Every pattern costs more files and more code, so it has to earn its place. The order I learned them in (tests → classes → domain → repository...) is a **learning** order, not a checklist for every project.
+
+Interview version: not "I used a repository" but "I used a repository **because** ___."
+
+### Always (every project, even small ones)
+
+- **Git** with clear commits, one branch per feature
+- **Some tests**, at least for the logic that would hurt if it broke
+- **Files with one job each**
+- **Store facts, calculate the rest**
+- **Validate data right away** (the bouncer at the door)
+
+### Pattern by pattern
+
+#### Functions
+- **Use when:** I'm writing the same lines twice, or a chunk of code has one clear job I can name.
+- **Signal:** copy and paste. ("I wrote the menu loop 3 times" → `run_menu`.)
+- **Skip when:** the code runs once and is 3 lines long.
+
+#### Tests (pytest)
+- **Use when:** the code has logic that can be wrong: math, rules, conversions, edge cases.
+- **Signal:** "I keep running the program and typing things to check it still works." Or: "I'm scared to change this because something might break."
+- **Skip when:** the code only moves data around with no decisions (like a plain `print`).
+- **Check:** "If this broke, would I notice right away?" If not, test it.
+
+#### Helper functions and fixtures in tests
+- **Use when:** I'm building the same objects again and again in tests.
+- **Signal:** copy-pasted `Run(...)` lines, or a test bug from copying (like my sneaker id 3 mistake).
+- `make_run(...)` with defaults for **many slightly different** objects; `@pytest.fixture` for **the same** object in many tests.
+
+#### Classes / `@dataclass`
+- **Use when:** several values always travel together and describe **one thing** (a run, a sneaker).
+- **Signal:** unpacking long tuples like `for id, date, run_type, distance, ... in result`, or reading `row[3]` and having to count to know what it is.
+- **Skip when:** it's just one value, or a function does the job and nothing needs to be "remembered".
+
+#### Domain rules (`__post_init__`, methods on the class)
+- **Use when:** my app has **rules** that are true no matter how the data is stored or typed in ("zone is 1–5", "worn out at 400 miles").
+- **Signal:** the same check is written in several places (menu, input, database code), or bad data got in and crashed something later.
+- **Skip when:** the app has no real rules. It just saves and shows what the user typed (a plain notes app).
+- **Check:** "Would this value be **impossible** in real life?" Then it's a rule for `__post_init__`.
+
+#### Repository (Stage 4, not learned yet)
+- **What it is:** one place that knows how to save and load my objects. The rest of the app says `repo.add(run)` and never writes SQL.
+- **Use when:** SQL is spread across many files, or I can't test my logic without a real database.
+- **Signal:** "I changed one table column and had to fix 5 files." Or: "My tests need `tracker.db` to run."
+- **Skip when:** there's one small file that talks to the database, and it's easy to follow.
+
+#### Service layer (Stage 5, not learned yet)
+- **What it is:** functions for **what the app does** ("add a run", "show worn-out sneakers") with no `input()` or `print()` inside.
+- **Use when:** the app has, or will have, **more than one front door** (terminal + website + phone), or the menu code is full of logic.
+- **Signal:** "I'd have to copy this whole function to make the website do the same thing." Or: "I can't test this because it calls `input()`."
+- **Skip when:** there's only one front door and it will stay that way.
+
+#### Unit of Work / transactions (Stage 6, not learned yet)
+- **What it is:** saving several things **all or nothing**. Either every change is saved, or none are.
+- **Use when:** one action changes **more than one thing**, and half-saved data would be wrong (move money from A to B; add a run and update a total).
+- **Signal:** "If the program crashed in the middle, my data would be half updated."
+- **Skip when:** each action saves just one row.
+
+#### Pydantic (Stage 8, with FastAPI)
+- **What it is:** a class that **checks and converts** data, unlike a dataclass, whose types are only labels.
+- **Use when:** messy data comes **in from outside**: a web request, JSON from an API, a file.
+- **Signal:** "This data comes from someone else and I can't trust it."
+- **Skip when:** the data is created inside my own code. A dataclass is enough there.
+
+#### Indexes (Stage 7, not learned yet)
+- **What it is:** like the index at the back of a book. It lets the database find rows without reading every one.
+- **Use when:** a query is **slow** because the table is big, and I often search by the same column.
+- **Signal:** "Searching runs by date got slow once I had thousands of them."
+- **Skip when:** the table is small. A few hundred rows are always fast.
+
+#### Migrations (Stage 7, not learned yet)
+- **What it is:** a safe, repeatable way to **change a table that already has data** (add a column, add `NOT NULL`).
+- **Use when:** the table already has real data I can't lose, and it needs to change.
+- **Signal:** "I changed `CREATE TABLE` in `db.py` and nothing happened" (because of `IF NOT EXISTS`). Or: "my class and my table disagree."
+- **Skip when:** it's test data I can delete and recreate.
+
+### Quick decision table
+
+| I notice... | Reach for |
+|---|---|
+| Copy and paste in my code | A function |
+| Copy and paste in my tests | `make_run`-style helper or a fixture |
+| "I keep checking this by hand" / "I'm scared to change it" | Tests |
+| Long tuples, `row[3]`, counting positions | A class / dataclass |
+| The same rule checked in many places, or bad data got in | Domain rules (`__post_init__`, methods) |
+| SQL spread everywhere; tests need the real database | Repository |
+| Logic stuck inside `input()`/`print()`; a second front door is coming | Service layer |
+| Half-saved data would be wrong | Unit of Work / transaction |
+| Data comes from outside and can't be trusted | Pydantic |
+| Queries got slow on a big table | Index |
+| A table with real data needs to change | Migration |
+
+### Sizing a new project
+
+| Project | What it needs |
+|---|---|
+| **Tiny script** (rename files, one-off report) | Functions, maybe a test for the tricky part |
+| **Small app** (to-do list, simple CRUD API) | Functions or a few classes, tests, separate files |
+| **App with real rules** (my tracker) | Domain model + tests; repository once the SQL gets messy |
+| **Bigger app** (several front doors, a team, data that must stay correct) | All of it: domain, repository, service layer, unit of work |

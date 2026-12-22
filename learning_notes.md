@@ -972,3 +972,141 @@ Before writing a test, ask: **"When I do this, what should happen?"**
   This only passes if the error message contains "Zone".
 - **Test the edges.** Zone `1` and zone `5` should be **allowed**. Testing the exact edges catches `<` vs `<=` mistakes.
 - **Names say what's tested:** `test_<what>_<situation>_<expected result>`, for example `test_zone_six_is_rejected`. My `test_duration_greater_than_zero` actually tested duration **0**, so the name said the opposite of the test.
+
+---
+
+## 24. Concept: sneaker miles, strong tests, and `is` vs `==` (Stage 3, Part 2)
+
+### How does a sneaker know its miles?
+
+**Store facts, calculate the rest** (same as the investing question). The runs are the facts. If I stored `total_miles` on the sneaker, I'd have to remember to update it every time I add, edit or delete a run, and one mistake makes the numbers wrong. So I **calculate** it.
+
+A sneaker doesn't contain its runs, so I **give it the runs**:
+
+```python
+MAX_SNEAKER_MILES = 400   # ALL CAPS = a constant, a value that never changes
+
+@dataclass
+class Sneaker:
+    ...
+    def total_miles(self, runs):
+        total = 0
+        for run in runs:
+            if run.sneaker_id == self.id:   # only MY runs
+                total = total + run.distance
+        return total
+
+    def is_worn_out(self, runs):
+        return self.total_miles(runs) >= MAX_SNEAKER_MILES
+```
+
+- A method can take parameters besides `self`: `self` is the sneaker, `runs` is the list I hand it.
+- A method can call another method through `self`: `self.total_miles(runs)`.
+- Put the limit in a **constant** at the top instead of writing `400` inside the method. To change it, I change one line.
+
+### Return the comparison directly
+
+A comparison like `450 >= 400` **already is** `True` or `False`. These two do exactly the same thing:
+
+```python
+# Long version
+if self.total_miles(runs) >= MAX_SNEAKER_MILES:
+    return True
+return False
+
+# Short version
+return self.total_miles(runs) >= MAX_SNEAKER_MILES
+```
+
+The long version is like asking "Is it raining? If yes, say yes. If no, say no." The short version just asks "Is it raining?"
+
+### The domain returns facts, not messages
+
+My first `is_worn_out` returned the text `"Sneaker needs to be changed."`, and `None` when it wasn't worn out (no `return` for that case). Two problems:
+- It should always answer the question: **`True` or `False`**.
+- The sneaker shouldn't decide **what to show on screen**. A website might show a red icon, the terminal might print a message. Same rule as `pace()` returning `480` and not `"8:00"`.
+
+Display code decides how to show it: `if sneaker.is_worn_out(runs): print("Time for new shoes!")`
+
+### `>` vs `>=`: what my choice really means
+
+`>` vs `>=` only changes **one exact value**: a shoe at exactly 400.0 miles. "400 isn't set in stone" is a reason about **which number** to pick (maybe 450). A clear reason for `>=`: **"when a shoe reaches the limit, I want the warning."** Whatever I pick, test that exact edge.
+
+### Strong tests: would a bug make it fail?
+
+Every `assert` needs to be true to pass. The real question is: **"If my code had a bug, would this assert become false?"**
+
+| Assert | Right answer (15) | Buggy answer (18) | Good test? |
+|---|---|---|---|
+| `total <= 400` | ✅ passes | ✅ **also passes** | ❌ can't tell them apart |
+| `total == 15` | ✅ passes | ❌ fails | ✅ catches the bug |
+
+Work out the **exact** answer by hand and compare to it.
+
+### A passing test isn't always a good test
+
+My `test_sneaker_is_still_good_to_use` passed, but the sneaker was **id 3** and the runs were for sneakers **1 and 2**. It passed because sneaker 3 had **0 miles**, not because 235 miles is under 400. Same mismatch made `test_sneaker_is_worn_down` fail: `assert False == True`, and the `where ... id=3` line was the clue.
+
+A test has to pass **for the right reason**. The cause was **copy and paste**: I copied the runs and changed the sneaker id but not the runs' ids.
+
+### Stop copy-pasting: helper functions and fixtures
+
+**Tool 1, a helper function with defaults**, for many slightly different objects:
+
+```python
+def make_run(distance=5.0, sneaker_id=1, zone=2, duration_seconds=1800):
+    return Run("2026-12-20", "easy", distance, duration_seconds, 140, zone, sneaker_id)
+
+runs = [
+    make_run(distance=5.0),
+    make_run(distance=10.0),
+    make_run(distance=3.0, sneaker_id=2),   # different sneaker, easy to see
+]
+```
+
+`distance=5.0` is a **keyword argument**: I give the value **by name**, so order doesn't matter and I can skip anything with a default. Each test only shows **what matters** for it.
+
+**Tool 2, a pytest fixture**, for the same object in many tests:
+
+```python
+@pytest.fixture
+def sneaker():
+    return Sneaker("Nike", "Pegasus 41", id=1)
+
+def test_no_runs_means_zero_miles(sneaker):   # same name → pytest passes it in
+    assert sneaker.total_miles([]) == 0
+```
+
+Every test gets a **fresh** sneaker, so tests stay independent.
+
+| Situation | Use |
+|---|---|
+| Many slightly different objects (runs with different distances) | Helper function with defaults (`make_run`) |
+| The same object in many tests (one sneaker) | Fixture |
+
+With a `sneaker` fixture at id 1 and `make_run` defaulting to `sneaker_id=1`, the ids match automatically. I only write a sneaker id when I **mean** a different shoe.
+
+### `is` vs `==`
+
+**`==` checks "equal value":** "are these two things equal?"
+**`is` checks "the exact same thing":** there's only **one** `True`, one `False` and one `None` in all of Python.
+
+The surprise: underneath, `True` acts like `1` and `False` like `0`:
+
+```python
+1 == True     # True  😮
+0 == False    # True  😮
+1 is True     # False ✅
+```
+
+So if `is_worn_out` had a bug and returned `1` instead of `True`:
+
+```python
+assert sneaker.is_worn_out(runs) == True   # 1 == True → passes, bug NOT caught
+assert sneaker.is_worn_out(runs) is True   # 1 is True → fails, bug caught
+```
+
+| Comparing to... | Use |
+|---|---|
+| `True`, `False`, `None` | `is` (`is True`, `is False`, `is None`) |
+| Anything else (numbers, text, objects) | `==` (`== 15`, `== "Nike"`) |

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+MAX_SNEAKER_MILES = 400
+
 @dataclass
 class Sneaker:
     brand: str
@@ -12,6 +14,16 @@ class Sneaker:
         if not self.model:
             raise ValueError("Model can not be empty")
 
+    def total_miles(self, runs):
+        total = 0
+        for run in runs:
+            if run.sneaker_id == self.id:
+                total = total + run.distance
+        return total
+
+    def is_worn_out(self, runs):
+        return self.total_miles(runs) >= MAX_SNEAKER_MILES
+           
 @dataclass
 class Run:
     date: str

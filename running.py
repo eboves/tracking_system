@@ -2,6 +2,7 @@ from db import connect
 from datetime import date
 from sneakers import view_sneaker
 from helpers import ask_number
+from repository import SqliteRunRepository
 
 def get_sneaker_name_from_id(id):
     with connect() as conn:
@@ -61,14 +62,13 @@ def delete_run():
             DELETE FROM Runs WHERE id = ?""", (id,))
         
 def view_runs():
-    with connect() as conn:
-        cur = conn.execute("""
-            SELECT id, date, run_type, distance, time, avg_hr, zone, sneaker_id FROM Runs
+    result = SqliteRunRepository()
+    runs = result.list()
 
-""")
-        result = cur.fetchall()
-    if not result:
+    if not runs:
         print("Not runs recorded yet")
     else:
-        for id, date, run_type, distance, time, avg_hr, zone, sneaker_id in result:
-            print(f"{id} - Date: {date} - Run Type: {run_type} - Distance: {distance} miles - Time: {time} min - Average Heart Rate: {avg_hr} - Zone: {zone} - Sneakers: {get_sneaker_name_from_id(sneaker_id)}")
+        for run in runs:
+            print(f"{run.id} - Date: {run.date} - Run Type: {run.run_type} - Distance: {run.distance} miles - Time: {run.duration_seconds} min - Average Heart Rate: {run.avg_hr} - Zone: {run.zone} - Sneakers: {get_sneaker_name_from_id(run.sneaker_id)} - Pace: {convert_to_hours(run.pace())}")
+
+# - Pace: {convert_to_hours(run.pace)}

@@ -76,7 +76,7 @@ def test_total_miles_exactly_400():
         make_run(distance=100, sneaker_id=3),
         make_run(distance=100, sneaker_id=2),
     ]
-
+    assert sneaker.total_miles(runs) == 400
     assert sneaker.is_worn_out(runs) is True
 
 def test_total_miles_above_400_only_this_sneaker():

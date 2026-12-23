@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 MAX_SNEAKER_MILES = 400
 
 @dataclass

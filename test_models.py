@@ -2,6 +2,9 @@ from models import Sneaker, Run
 import pytest
 
 
+def make_run(date="2026-12-23", run_type="easy", distance=5.0, duration_seconds=6300, avg_hr=145, zone=2, sneaker_id=2):
+    return Run(date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id)
+
 def test_pace_working():
 
     run1 = Run("2026-12-21", "long", 13.1, 6300, 145, 2, 1, 1)
@@ -18,12 +21,12 @@ def test_run_without_id():
 def test_distance_value_zero():
    
     with pytest.raises(ValueError):
-        Run("2026-12-21", "long", 0, 6300, 145, 2, 3, 3)
+        make_run(distance = 0)
 
 def test_distance_with_negative_values():
     
     with pytest.raises(ValueError):
-        Run("2026-12-21", "long", -5, 6300, 145, 2, 3, 3)     
+        make_run(distance = -5)
 
 def test_empty_sneaker_model():
 
@@ -33,18 +36,18 @@ def test_empty_sneaker_model():
 def test_zone_zero_is_rejected():
     
     with pytest.raises(ValueError, match="Zone"): 
-        Run("2026-12-22", "long", 5, 560, 144, 0, 2, 4)
+        make_run(zone = 0)
 
 def test_zone_greater_than_5():
     
     with pytest.raises(ValueError):
-        Run("2026-12-22", "long", 13.1, 6300, 145, 6, 3, 5)
-
+        make_run(zone = 6)
+        
 def test_duration_zero_is_rejected():
     
     with pytest.raises(ValueError):
-        Run("2026-12-22", "long", 13.1, 0, 145, 2, 4, 6)
-
+        make_run(duration_seconds = 0)
+        
 def test_empty_sneaker_brand():
     with pytest.raises(ValueError):
         Sneaker("", "Bondi 8", 2)
@@ -52,9 +55,9 @@ def test_empty_sneaker_brand():
 def test_total_miles_under_400_only_this_sneaker():
     sneaker = Sneaker("Hoka", "Bondi 8", id=1)
     runs = [
-        Run("2026-12-20", "easy", 5.0, 1800, 140, 2, 1),   
-        Run("2026-12-21", "long", 10.0, 3600, 150, 3, 1), 
-        Run("2026-12-22", "easy", 3.0, 1200, 135, 2, 2)
+        make_run(distance=5, sneaker_id=1),
+        make_run(distance=10, sneaker_id=1),
+        make_run(distance=5, sneaker_id=2),
     ]
 
     assert sneaker.total_miles(runs) == 15
@@ -68,19 +71,21 @@ def test_total_miles_no_run_this_sneaker():
 def test_total_miles_exactly_400():
     sneaker = Sneaker("Hoka", "Bondi 8", id=3)
     runs = [
-        Run("2026-12-20", "easy", 300.0, 1800, 140, 2, 3),   
-        Run("2026-12-21", "long", 100.0, 3600, 150, 3, 3), 
-        Run("2026-12-22", "easy", 100.0, 1200, 135, 2, 2)
+       
+        make_run(distance=300, sneaker_id=3),
+        make_run(distance=100, sneaker_id=3),
+        make_run(distance=100, sneaker_id=2),
     ]
 
-    assert sneaker.total_miles(runs) == 400
+    assert sneaker.is_worn_out(runs) is True
 
 def test_total_miles_above_400_only_this_sneaker():
     sneaker = Sneaker("Hoka", "Bondi 8", id=1)
     runs = [
-        Run("2026-12-20", "easy", 350.0, 1800, 140, 2, 1),   
-        Run("2026-12-21", "long", 100.0, 3600, 150, 3, 1), 
-        Run("2026-12-22", "easy", 100.0, 1200, 135, 2, 2)
+        make_run(distance=350, sneaker_id=1),
+        make_run(distance=100, sneaker_id=1),
+        make_run(distance=100, sneaker_id=2),
+      
     ]
 
     assert sneaker.total_miles(runs) == 450
@@ -88,9 +93,9 @@ def test_total_miles_above_400_only_this_sneaker():
 def test_sneaker_is_worn_down():
     sneaker = Sneaker("Hoka", "Bondi 8", id=1)
     runs = [
-        Run("2026-12-20", "easy", 350.0, 1800, 140, 2, 1),   
-        Run("2026-12-21", "long", 100.0, 3600, 150, 3, 1), 
-        Run("2026-12-22", "easy", 100.0, 1200, 135, 2, 2)
+        make_run(distance=350, sneaker_id=1),
+        make_run(distance=100, sneaker_id=1),
+        make_run(distance=100, sneaker_id=2),
     ]
     assert sneaker.is_worn_out(runs) is True
 
@@ -98,8 +103,9 @@ def test_sneaker_is_worn_down():
 def test_sneaker_is_still_good_to_use():
     sneaker = Sneaker("Hoka", "Bondi 8", id=1)
     runs = [
-        Run("2026-12-20", "easy", 35.0, 1800, 140, 2, 1),   
-        Run("2026-12-21", "long", 100.0, 3600, 150, 3, 1), 
-        Run("2026-12-22", "easy", 100.0, 1200, 135, 2, 2)
+        make_run(distance=35, sneaker_id=1),
+        make_run(distance=100, sneaker_id=1),
+        make_run(distance=100, sneaker_id=2),
+       
     ]
     assert sneaker.is_worn_out(runs) is False

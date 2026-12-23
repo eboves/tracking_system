@@ -39,7 +39,8 @@ Their own notes are in `learning_notes.md` (roadmap, career plan, concept notes)
 - Reading errors: the 4-step way to read a pytest failure (summary → `>` line → `E` lines → expected vs. actual) and the common error types (see `learning_notes.md` section 22)
 - Classes: class vs object (cookie cutter), `__init__`/`self`, `@dataclass`, methods that use the object's own data (`run.pace()`, not `Run.pace(...)`), `int | None` = `Optional[int]`, fields with defaults go last, dataclass vs Pydantic (dataclass types are labels only; Pydantic validates at the edges)
 - Domain model (Stage 3): `__post_init__` validation (the "bouncer"), `__post_init__` vs tests (the "manager checking the bouncer"), methods with extra parameters, a method calling another through `self`, ALL-CAPS constants, returning a comparison directly, "the domain returns facts (numbers, `True`/`False`), display code formats them"
-- Stronger testing: the line that should fail goes inside `pytest.raises` (it's a net), "would a bug make this test fail?" (exact asserts like `== 15`, not `<= 400`), tests that pass for the wrong reason, `match=`, testing edges, mutation testing (break the code on purpose and see if a test fails), `is True`/`is False`/`is None` vs `==` (`1 == True`). Taught but **not used yet**: helper functions with defaults (`make_run(distance=..., sneaker_id=...)`), keyword arguments, `@pytest.fixture`.
+- Stronger testing: the line that should fail goes inside `pytest.raises` (it's a net), "would a bug make this test fail?" (exact asserts like `== 15`, not `<= 400`), tests that pass for the wrong reason, `match=`, testing edges, mutation testing (break the code on purpose and see if a test fails), `is True`/`is False`/`is None` vs `==` (`1 == True`). **Used:** `make_run(...)` with a default for every field + keyword arguments (they chose to give every field a default on their own). Two asserts in one test when each catches a different bug. `FAILED` vs `ERROR`. `@pytest.fixture` is taught but **not used** (they preferred `make_run`; told fixtures pay off for long setup like a DB connection).
+- Repository basics (Stage 4, Part 1): the repository as a "librarian" that hands back objects; tuple unpacking order must match the `SELECT`; calling a class with `()` makes an object (they forgot this once: `SqliteRunRepository` without `()`); fields vs methods (no `pace` column, `pace()` comes from the class); imports don't chain ("import a name when you write that name in your file")
 - Git: commit, push, pull, branch, merge, `.gitignore`, one branch per feature and merge when it's done
 
 **Not learned yet:** JOIN, transactions beyond `with`, indexes, fakes/mocks, type hints beyond the basics, `sum()` with a generator.
@@ -54,8 +55,8 @@ Decision made with them: use **this project**, not a new one. Teach **Part 1 of 
 |---|---|---|---|
 | 1 | Tests (pytest) | `test_running.py` for `parse_time` / `convert_to_hours` | ✅ done, merged |
 | 2 | Classes, `@dataclass` | `models.py` with `Sneaker`, `Run` + `pace()`; `test_models.py` | ✅ done, merged (13 tests pass) |
-| 3 | Domain model | Validation rules + sneaker miles / worn out | ✅ done, merged to main (24 tests pass). Two small leftovers, see "Where Stage 3 ended". |
-| 4 | Repository | Move all SQL behind a repository; a fake repository for tests | ⏭️ **next, not started** |
+| 3 | Domain model | Validation rules + sneaker miles / worn out | ✅ done, merged to main (24 tests pass), leftovers done |
+| 4 | Repository | Move all SQL behind a repository; a fake repository for tests | 🔨 **in progress**. Part 1 (`list()` + `view_runs`) is merged to main, see "Where Stage 4 is" |
 | 5 | Service layer | Logic separate from `input()`/`print()`; menus become thin | |
 | 6 | Unit of Work + transactions | All-or-nothing saves (DDIA: ACID) | |
 | 7 | Indexes + migrations | Speed up queries; add a column without deleting `tracker.db` | |
@@ -84,21 +85,34 @@ This fits the timeline in their notes (layers + tests, Jan 18 – Feb 14).
 - Mistakes they made and learned from: creating the bad run outside `pytest.raises` (6 failing tests); test names saying the opposite of the test; loose asserts (`<= 400`); `is_worn_out` returning a message string or `None`; copy-pasted runs with the wrong sneaker id (one test failed, another **passed for the wrong reason**).
 - Notes: `learning_notes.md` sections 23 (validation) and 24 (miles, strong tests, `is` vs `==`).
 
-**Leftovers they agreed to (do these before or early in Stage 4):**
-1. The exactly-400 test only checks `total_miles(...) == 400`. It needs `assert sneaker.is_worn_out(runs) is True` too. Have them do the mutation experiment: change `>=` to `>`, see that all 24 tests still pass, add the assert, and see one fail.
-2. `make_run` + a `sneaker` fixture are taught but not used yet. `test_models.py` still repeats the same three-run list 4 times. Good warm-up refactor.
+**Leftovers: both done 2026-12-23** (committed straight to main, `cc963c3` and `41b0100`). `test_models.py` now has `make_run(...)` with a default for every field, and every validation and miles test uses it. The exactly-400 test has both `total_miles == 400` and `is_worn_out is True` (they first *replaced* the assert instead of adding one; they were shown that a `total_miles` bug returning 500 would then slip through). They did the mutation experiment. They said it gave "3 errors"; it should give exactly 1 failure, so something else probably broke while editing. Not resolved; a quick re-run would make the lesson stick.
 
-### Stage 4 kickoff (not started)
+### Where Stage 4 is (2026-12-23)
 
-Connect `models.py` to the database. Suggested path: start from a question they can answer ("`view_runs` unpacks 8 values from a tuple; what if a function gave you `Run` objects instead?"). Build a `SqliteRunRepository` (and one for sneakers) with `add(run)`, `get(id)`, `list()` that turns rows into `Run`/`Sneaker` objects, then a `FakeRunRepository` (a list in memory) to show why the pattern helps testing. Expect the class/table disagreement (NULL `sneaker_id`, minutes vs seconds in old rows) to show up here: old rows may fail `Run.__post_init__`. Use that as a lesson, and suggest deleting old test data. A good first real use: show each sneaker's miles and a worn-out warning in the sneakers menu.
+**Done (Part 1), `8ffe80b`, merged to main and pushed; the `repository` branch is deleted. Start the next part on a new branch:**
+- `repository.py`: `SqliteRunRepository` with only `list()`. Its `SELECT` puts columns in `Run` field order (`date, ..., sneaker_id, id`), and the `for` line unpacks straight into 8 variables (`time` column → `duration_seconds`). It returns a list of `Run` objects.
+- `running.view_runs` now calls `SqliteRunRepository().list()`, loops `for run in runs:`, and prints `run.x` plus `Pace: {convert_to_hours(run.pace())}`. **This is the first time the app uses `models.py`.** The old SQL is removed.
+- The database holds 1 sneaker (id 3, New Balance More V5) and 1 run (5.0 mi, time 6300, sneaker 3). The old minute-based test runs are gone. It's unclear whether they typed 6300 as seconds; ask.
+- `pytest`: 24 passed. There are no tests for the repository yet.
+- Notes: `learning_notes.md` section 26.
+
+**Mistakes this session (good reference points):** `row.date` on a tuple (hidden because the table was empty and the loop ran 0 times); removing `id` from the unpack → `too many values to unpack (expected 7)`; `SqliteRunRepository` without `()` → missing `self`; still unpacking 8 values from `Run` objects; `{id}`/`{date}` without `run.` printed `<built-in function id>` / `<class 'datetime.date'>`; `run.pace` without `()`. They also thought imports chain (running.py gets `Run` through repository.py); corrected.
+
+**Next steps, in order:**
+1. Small fix: `view_runs` still prints `Time: {run.duration_seconds} min`. Suggest `convert_to_hours(run.duration_seconds)`.
+2. `add(run)` on the repository (INSERT from a `Run` object). Then `add_run` builds a `Run` (so the bouncer checks input) and saves it through the repository. Switch the time input to `parse_time` (seconds) at the same time. Decide what to do when `Run(...)` raises `ValueError` in the menu.
+3. `get(id)`, then a `SqliteSneakerRepository` (`list()` returning `Sneaker` objects).
+4. First real payoff: in the sneakers menu, show each sneaker's `total_miles(runs)` and a worn-out warning.
+5. `FakeRunRepository` (a list in memory, same methods) plus tests, to show why the pattern helps testing. That's also where a fixture would make sense.
+6. Merge each part's branch into main when it works (remind them to `git pull` first).
 
 ---
 
 ## Known issues in the code (they know about these; fix them when it fits)
 
-- `running.add_run` still asks for time in **minutes**, and the plan is to switch to `parse_time` + seconds. Old minute-based test runs should be deleted.
+- `running.add_run` still asks for time in **minutes**, but `Run` and `view_runs` treat the stored number as **seconds**. The plan is to switch to `parse_time` + seconds (Stage 4, step 2).
 - `add_run` prints nothing after saving. `delete_run` doesn't check `rowcount`. `edit_run` is a placeholder.
-- `view_runs` runs one query per run to get the sneaker name (lesson for later: JOIN). Loop variables `id`/`date`/`time` shadow built-ins and the imported `date`.
+- `view_runs` still runs one query per run to get the sneaker name through `get_sneaker_name_from_id` (lesson for later: JOIN). Its `Time:` label says `min` but shows seconds.
 - Deleting a sneaker that runs use raises `IntegrityError` (foreign key), and nothing catches it yet.
 - `parse_time("45")` returns 45 **seconds**. This is an open design decision (a runner may mean minutes).
 - `investing.py` holds placeholder functions. `investing_test.py` is a scratch file for experiments.

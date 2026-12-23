@@ -1156,7 +1156,7 @@ Interview version: not "I used a repository" but "I used a repository **because*
 - **Skip when:** the app has no real rules. It just saves and shows what the user typed (a plain notes app).
 - **Check:** "Would this value be **impossible** in real life?" Then it's a rule for `__post_init__`.
 
-#### Repository (Stage 4, not learned yet)
+#### Repository (Stage 4, in progress, see section 26)
 - **What it is:** one place that knows how to save and load my objects. The rest of the app says `repo.add(run)` and never writes SQL.
 - **Use when:** SQL is spread across many files, or I can't test my logic without a real database.
 - **Signal:** "I changed one table column and had to fix 5 files." Or: "My tests need `tracker.db` to run."
@@ -1216,3 +1216,122 @@ Interview version: not "I used a repository" but "I used a repository **because*
 | **Small app** (to-do list, simple CRUD API) | Functions or a few classes, tests, separate files |
 | **App with real rules** (my tracker) | Domain model + tests; repository once the SQL gets messy |
 | **Bigger app** (several front doors, a team, data that must stay correct) | All of it: domain, repository, service layer, unit of work |
+
+---
+
+## 26. Concept: `make_run` with defaults, and the repository (Stage 4, Part 1)
+
+### Finishing Stage 3: stronger tests
+
+**`make_run` = "the usual, but..."** Like ordering "the usual burger, but with extra cheese." Every field has a default that makes a **valid** run, and the test only says what's different:
+
+```python
+def make_run(date="2026-12-23", run_type="easy", distance=5.0, duration_seconds=6300,
+             avg_hr=145, zone=2, sneaker_id=2):
+    return Run(date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id)
+
+make_run(zone=6)                       # a normal run, except the zone is 6
+make_run(distance=300, sneaker_id=3)   # 300 miles on sneaker 3
+```
+
+- `zone=6` is a **keyword argument**: I name the value I'm changing, so I don't have to count positions.
+- It lives in **`test_models.py`**, not in `models.py`. It builds fake runs with made-up dates, and only tests need that. (The crash-test dummy stays on the test track, not inside the car.)
+- Rules: the defaults must pass the bouncer (`__post_init__`). If the test's answer **depends** on a value, write it in the call even when it matches the default.
+- Parameter names should match the class's field names (`duration_seconds`, not `time`).
+
+**Fixture vs `make_run`:** `@pytest.fixture` hands every test **the same** ready-made object (pytest sees the parameter name and passes it in; I never call it myself). It pays off when setup is long, like a database connection. For a one-line `Sneaker(...)`, `make_run` style was enough.
+
+**Two asserts, two different bugs.** In the exactly-400 test:
+
+```python
+assert sneaker.total_miles(runs) == 400      # catches wrong adding
+assert sneaker.is_worn_out(runs) is True     # catches > instead of >=
+```
+
+If I keep only the second one and `total_miles` wrongly returns 500, `500 >= 400` is still True, so the test still passes. **Mutation experiment:** changing `>=` to `>` should break exactly **1** test, the edge one (exactly 400). 450 and 135 give the same answer either way. That's why edge tests matter.
+
+**`FAILED` vs `ERROR` in pytest:** `F` = the code ran but an assert was wrong (what a mutation should cause). `E` or a `SyntaxError`/`NameError` = the code broke before it could check (usually a typo).
+
+### The repository = the librarian
+
+Before, every function wrote its own SQL and got back **tuples**. A repository is one place that does the SQL and hands back **objects**:
+
+```
+menus → running.py → REPOSITORY → database
+                          ↓
+                  hands back Run objects
+```
+
+My first one, in `repository.py`:
+
+```python
+class SqliteRunRepository:
+    def list(self):
+        with connect() as conn:
+            rows = conn.execute(
+                "SELECT date, run_type, distance, time, avg_hr, zone, sneaker_id, id FROM Runs"
+            ).fetchall()
+        runs = []
+        for date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id, id in rows:
+            runs.append(Run(date, run_type, distance, duration_seconds, avg_hr, zone, sneaker_id, id))
+        return runs
+```
+
+**Why it helps:**
+- `view_runs` has **no SQL** now. It asks and prints.
+- The "row → `Run`" translation lives in **one place**. If the table changes, I fix one function, not every `SELECT`.
+- The table column is `time`, but the class field is `duration_seconds`. Translating names is the repository's job.
+- Every row goes through the bouncer when it becomes a `Run`, so bad data is stopped right here.
+- I get **objects with methods**: `run.pace()` finally works in the app. A tuple could never do that.
+
+### Tuple unpacking: order is everything
+
+```python
+person = ("Elvis", 30, "Miami")
+name, age, city = person     # matched by POSITION, not by name
+age, name, city = person     # no error, just quietly wrong data!
+```
+
+The variables must be in the **same order as the `SELECT`**, not some other query's order. Wrong count → `ValueError: not enough values to unpack` / `too many values to unpack (expected 7)` (I hit that one when I removed `id` from the `for` line but the `SELECT` still gave 8 values).
+
+**`row.date` doesn't work on a tuple.** Tuples have no names inside: `AttributeError: 'tuple' object has no attribute 'date'`.
+
+**Empty loop trap:** my first `list()` had that bug but printed `[]` with no error, because the table was empty and the loop ran **zero times**. Code inside a loop that never runs can't crash. Test with real data.
+
+### `()` makes an object
+
+`()` means "call this." I can call functions, methods, **and classes**. Calling a class makes a new object:
+
+| I write | What it is | What `()` does |
+|---|---|---|
+| `SqliteRunRepository()` | a class | makes an object |
+| `repo.list()` | a method | runs the method |
+| `print("hi")` | a function | runs the function |
+
+```python
+repo = SqliteRunRepository()   # step 1: make the librarian (empty () because no fields)
+runs = repo.list()             # step 2: ask it for runs. Python fills in self
+```
+
+My bug: `result = SqliteRunRepository` (no `()`) → that's the cookie cutter, not a cookie → `TypeError: list() missing 1 required positional argument: 'self'`. Same with `run.pace` without `()`: it passes the method itself, not its answer.
+
+Rule of thumb: a **Capital Letter** name is usually a class, and `Name()` gives me an object.
+
+### Fields vs methods
+
+| | Comes from | Use it |
+|---|---|---|
+| `run.distance` | a **field**, filled from a database column | no `()` |
+| `run.pace()` | a **method**, code in the `Run` class | `()` |
+
+There's no `pace` column. The database stores facts, and the class calculates the rest.
+
+Moving from tuples to objects: `for id, date, ... in runs:` → `TypeError: cannot unpack non-iterable Run object`. The fix is `for run in runs:` and then `run.date`, `run.distance`. Forgetting `run.` doesn't crash, it prints junk: `{id}` printed `<built-in function id>` and `{date}` printed `<class 'datetime.date'>`. **Read the output, not just "did it crash."**
+
+### Imports don't chain
+
+`repository.py` imports `Run`, but that does **not** give `running.py` the name `Run`. Each file only knows what **it** imports.
+
+> **Import a name when I write that name in my file.** Using an object someone handed me needs no import. The object carries its methods with it.
+
+`repository.py` writes `Run(...)` → needs `from models import Run`. `running.py` only receives runs and calls `run.pace()` → no import of models needed. It does write `SqliteRunRepository()` → imports that.
